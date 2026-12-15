@@ -853,6 +853,17 @@ code generation, and the backup/restore interfaces are documented once for all p
   live version matrix on k3d (about 30 minutes each, in parallel) nightly, on demand, and
   on pull requests labelled `e2e`.
 
+### Releasing
+
+The release is committed before it is tagged. Run `make bump VERSION=X.Y.Z`, which sets
+`version` and `appVersion` in `Chart.yaml` and regenerates the files stamped with it, add a
+row for the series to the [compatibility table](#compatibility) if it is new, and merge the
+result through a pull request. Then tag `vX.Y.Z` on that commit. A pre-release, such as
+`X.Y.Z-rc1`, needs its own bump commit. Pushing the tag builds the image and publishes the
+chart and the GitHub release; both workflows first run
+`go tool provider-sdk verify --release --version X.Y.Z` and stop when the tagged commit is
+not stamped with that release or is built against an unreleased OpenEverest.
+
 ## Troubleshooting
 
 ```bash
