@@ -49,6 +49,7 @@ manages pods directly — all lifecycle work is delegated to the operator.
 
 | provider-milvus | OpenEverest | Operator | Kubernetes |
 |---|---|---|---|
+| `0.6.x` | `2.0.0-alpha.2` | `1.3.13` | `1.32` – `1.36` |
 | `0.5.x` | `2.0.0-alpha.1` | `1.3.13` | `1.30` – `1.36` |
 | `0.4.x` | `>= 2.0.0` | `1.3.11` | `1.30` – `1.36` |
 | `0.3.x` | `>= 2.0.0` | `1.3.11` | `1.30` – `1.34` |
