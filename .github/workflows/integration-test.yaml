@@ -35,7 +35,7 @@ env:
   IMG: provider-milvus:ci
   # Ref of openeverest/openeverest to build the platform and take the CRDs
   # from: the core release go.mod pins.
-  OPENEVEREST_BRANCH: v2.0.0-alpha.1
+  OPENEVEREST_BRANCH: v2.0.0-alpha.2
 
 jobs:
   run:

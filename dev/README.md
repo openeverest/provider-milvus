@@ -1,8 +1,9 @@
 # Provider development with Tilt
 
 This directory contains a [Tilt](https://tilt.dev/) setup for developing
-`provider-milvus`. It installs the latest released OpenEverest v2 core and
-then builds and deploys this provider, with live-reload on every code change.
+`provider-milvus`. It installs the OpenEverest v2 core release `go.mod`
+requires and then builds and deploys this provider, with live-reload on every
+code change.
 
 You do **not** need a local checkout of the OpenEverest core.
 
@@ -65,7 +66,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `>=2.0.0-0 <3.0.0` | Pin a specific core chart version. |
+| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version to install. |
 | `OPENEVEREST_CHART_DIR` | _(unset)_ | Install a local core chart (e.g. `../helm-charts/charts/everest`, relative to the repository root) instead of the released one. |
 | `OPENEVEREST_IMAGE` | _(unset)_ | Core image (`repository:tag`) to run instead of the chart's. |
 | `PROVIDER_NAMESPACE` | `default` | Namespace for the provider + operator. |
@@ -73,10 +74,19 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | `K8S_CONTEXT` | _(unset)_ | Restrict Tilt to a specific Kubernetes context. |
 | `DOCKER_REGISTRY_URL` | _(unset)_ | Push images here instead of the cluster's local registry. |
 
-> **Note:** v2 currently ships only as pre-releases (e.g. `2.0.0-dev.2`), which
-> Helm's default "latest" resolution skips — it would install v1, whose CRDs a v2
-> provider cannot use. `OPENEVEREST_VERSION` therefore defaults to a constraint
-> rather than being empty. Override it to pin an exact version.
+> **Note:** `OPENEVEREST_VERSION` is the core release `go.mod` requires. Keep it
+> an exact version: left empty, Helm installs the latest stable release, which
+> is v1, whose CRDs a v2 provider cannot use. A range such as
+> `>=2.0.0-0 <3.0.0` does not help either: SemVer sorts pre-release labels
+> alphabetically, so `2.0.0-dev.4` ranks above `2.0.0-alpha.2`. Move it
+> together with the core version in `go.mod`.
+
+> **Note:** While `go.mod` requires a commit of core `main` whose contract has
+> changed since the last release, the chart's stamp is a development value, such
+> as `2.0.0-alpha.2.next`, and no released core serves this provider: the chart
+> refuses to install on one, and the provider would stay unready there. Run core
+> `main` instead, as described in
+> [Developing against an unreleased core](#developing-against-an-unreleased-core).
 
 ## Developing against an unreleased core
 
