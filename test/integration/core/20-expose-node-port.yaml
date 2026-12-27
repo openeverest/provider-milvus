@@ -10,4 +10,4 @@ spec:
     standalone:
       type: milvus
       service:
-        serviceType: NodePort
+        type: NodePort

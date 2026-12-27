@@ -18,7 +18,7 @@ spec:
       type: milvus
       replicas: 1
       service:
-        serviceType: NodePort
+        type: NodePort
     mixCoord:
       type: milvus
       replicas: 1

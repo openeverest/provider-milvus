@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
 
 	"github.com/openeverest/provider-milvus/definition/dependencies"
 	"github.com/openeverest/provider-milvus/definition/topologies/cluster"
@@ -280,7 +280,7 @@ func TestBuildDependenciesUserOverrides(t *testing.T) {
 				Replicas:  ptr.To(int32(5)),
 				Resources: &dependencies.Resources{Requests: &dependencies.ResourceList{CPU: "250m", Memory: "1Gi"}},
 			},
-			Storage: &dependencies.Storage{Replicas: ptr.To(int32(4))},
+			Storage:           &dependencies.Storage{Replicas: ptr.To(int32(4))},
 			MessageStreamType: dependencies.MessageStreamPulsar,
 			Pulsar: &dependencies.Pulsar{
 				Broker: &dependencies.PulsarComponent{Replicas: ptr.To(int32(3))},
@@ -338,8 +338,8 @@ func TestBuildDependenciesPersistenceDefaults(t *testing.T) {
 func TestBuildDependenciesPersistenceOverrides(t *testing.T) {
 	params := cluster.ClusterTopologyParameters{
 		Dependencies: &cluster.ClusterDependencies{
-			Etcd:    &dependencies.Etcd{Persistence: &dependencies.Persistence{Size: "20Gi"}},
-			Storage: &dependencies.Storage{Persistence: &dependencies.Persistence{Size: "100Gi"}},
+			Etcd:              &dependencies.Etcd{Persistence: &dependencies.Persistence{Size: "20Gi"}},
+			Storage:           &dependencies.Storage{Persistence: &dependencies.Persistence{Size: "100Gi"}},
 			MessageStreamType: dependencies.MessageStreamPulsar,
 			Pulsar: &dependencies.Pulsar{
 				BookKeeper: &dependencies.PulsarBookKeeper{

@@ -10,8 +10,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -30,7 +30,7 @@ func newTestContextWithObjects(t *testing.T, spec corev1alpha1.InstanceSpec, obj
 }
 
 func lbService(serviceType corev1.ServiceType) *corev1alpha1.Service {
-	return &corev1alpha1.Service{ServiceType: serviceType}
+	return &corev1alpha1.Service{Type: serviceType}
 }
 
 func TestBuildMilvusSpecServiceExposure(t *testing.T) {
@@ -40,7 +40,7 @@ func TestBuildMilvusSpecServiceExposure(t *testing.T) {
 			Components: map[string]corev1alpha1.ComponentSpec{
 				common.ComponentStandalone: {
 					Service: &corev1alpha1.Service{
-						ServiceType: corev1.ServiceTypeLoadBalancer,
+						Type:        corev1.ServiceTypeLoadBalancer,
 						Annotations: map[string]string{"foo": "bar"},
 					},
 				},

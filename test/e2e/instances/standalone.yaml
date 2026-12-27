@@ -21,4 +21,4 @@ spec:
           cpu: "1"
           memory: 2Gi
       service:
-        serviceType: NodePort
+        type: NodePort

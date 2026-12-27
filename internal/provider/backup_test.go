@@ -11,16 +11,17 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/backupstorageclasses"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/backupstorageclasses/v2"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	milvusbackup "github.com/openeverest/provider-milvus/definition/backupclasses/milvus-backup"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -38,6 +39,12 @@ func fakeClientBuilder(t *testing.T) *fake.ClientBuilder {
 	} {
 		require.NoError(t, add(scheme))
 	}
+	// Apply reads an object's metadata before it applies the object. For a
+	// kind the scheme does not know, the fake client then drops every field
+	// but the metadata from the applied object, so the cert-manager
+	// Certificate the provider applies unstructured is registered as such.
+	scheme.AddKnownTypeWithName(certificateGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(certificateGVK.GroupVersion().WithKind(certificateGVK.Kind+"List"), &unstructured.UnstructuredList{})
 	return fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&batchv1.Job{}).
 		WithIndex(&backupv1alpha1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {

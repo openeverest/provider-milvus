@@ -179,7 +179,7 @@ ui:
                 min: 0.5
         externalAccess:
           uiType: select
-          path: spec.components.proxy.service.serviceType
+          path: spec.components.proxy.service.type
           fieldParams:
             label: External access
             defaultValue: ClusterIP

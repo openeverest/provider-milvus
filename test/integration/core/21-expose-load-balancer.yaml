@@ -10,6 +10,6 @@ spec:
     standalone:
       type: milvus
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer
         annotations:
           test-annotation: "test-value"

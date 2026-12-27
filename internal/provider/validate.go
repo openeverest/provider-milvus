@@ -9,8 +9,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/dependencies"
 	"github.com/openeverest/provider-milvus/definition/topologies/cluster"
@@ -307,15 +307,15 @@ func validateServiceExposure(components map[string]corev1alpha1.ComponentSpec, t
 	if component.Service == nil {
 		return nil
 	}
-	switch component.Service.ServiceType {
+	switch component.Service.Type {
 	case "",
 		corev1.ServiceTypeClusterIP,
 		corev1.ServiceTypeLoadBalancer,
 		corev1.ServiceTypeNodePort:
 		return nil
 	default:
-		return fieldErrorf(componentsPath.Key(name).Child("service", "serviceType"),
-			"component %q service.serviceType must be one of ClusterIP, LoadBalancer or NodePort", name)
+		return fieldErrorf(componentsPath.Key(name).Child("service", "type"),
+			"component %q service.type must be one of ClusterIP, LoadBalancer or NodePort", name)
 	}
 }
 

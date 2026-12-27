@@ -3,13 +3,14 @@ package provider
 import (
 	"testing"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/utils/ptr"
 
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
@@ -55,7 +56,7 @@ func TestEnsureCredentialsIsStableAcrossCalls(t *testing.T) {
 
 func TestEnsureCredentialsBackfillsAppliedPassword(t *testing.T) {
 	legacy := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus-credentials", Namespace: "db"},
+		ObjectMeta: controlledByTestInstance("test-milvus-credentials"),
 		Data: map[string][]byte{
 			secretKeyUsername: []byte(rootUsername),
 			secretKeyPassword: []byte("seeded"),
@@ -140,7 +141,7 @@ func TestApplyStorageCredentials(t *testing.T) {
 	t.Run("secret generated before Silo keeps its credentials", func(t *testing.T) {
 		name := storageSecretName("test-milvus")
 		old := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "db"},
+			ObjectMeta: controlledByTestInstance(name),
 			Data:       map[string][]byte{"accesskey": []byte("user"), "secretkey": []byte("password")},
 		}
 		c := newTestContextWithObjects(t, standalone, old)
@@ -205,4 +206,20 @@ func TestApplyStorageCredentials(t *testing.T) {
 		err := c.Get(&corev1.Secret{}, storageSecretName(c.Name()))
 		assert.True(t, apierrors.IsNotFound(err))
 	})
+}
+
+// controlledByTestInstance is the metadata of an object an earlier
+// reconcile of the test Instance applied: Apply refuses to write an object
+// the Instance does not control.
+func controlledByTestInstance(name string) metav1.ObjectMeta {
+	return metav1.ObjectMeta{
+		Name:      name,
+		Namespace: "db",
+		OwnerReferences: []metav1.OwnerReference{{
+			APIVersion: corev1alpha1.GroupVersion.String(),
+			Kind:       "Instance",
+			Name:       "test-milvus",
+			Controller: ptr.To(true),
+		}},
+	}
 }

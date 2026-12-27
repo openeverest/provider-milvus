@@ -3,7 +3,7 @@ package provider
 import (
 	"testing"
 
-	"github.com/openeverest/openeverest/v2/provider-runtime/conformance"
+	"github.com/openeverest/openeverest/provider-runtime/v2/conformance"
 )
 
 // The harness probes with a scalar, which is not a YAML mapping and so is
