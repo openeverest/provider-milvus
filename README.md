@@ -250,7 +250,7 @@ spec:
     standalone:
       type: milvus
       service:
-        serviceType: LoadBalancer   # or NodePort
+        type: LoadBalancer   # or NodePort
 ```
 
 - **ClusterIP** (default) — reachable only inside the cluster.
@@ -670,7 +670,7 @@ spec:
             enabled: true
             cron: "0 3 * * *"       # standard 5-field cron, in UTC
             retention:
-              type: count          # or type: time with duration: 7d / 2w / 1m
+              type: Count          # or type: Time with duration: 7d / 2w / 1m
               count: 7
             parameters:
               collections: "default.*"

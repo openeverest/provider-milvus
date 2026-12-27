@@ -32,7 +32,7 @@ Goals:
 
 Non-goals (for now):
 
-- PITR. The class advertises `supportsPITR: false`. A future path is Milvus CDC.
+- PITR. The class advertises `pitr: None`. A future path is Milvus CDC.
 - Non-S3 `BackupStorage` types. Core only supports `s3` today. milvus-backup
   supports GCS and Azure, so the mapping layer is written to grow.
 - Backing up index files. milvus-backup stores raw data plus index *metadata*
@@ -170,7 +170,7 @@ parametersSchema:
 restoreParametersSchema:
   openAPIV3Schema: MilvusRestoreParameters
 providerManaged:
-  supportsPITR: false
+  pitr: None
 ```
 
 `provider-sdk generate` makes the class `ProviderManaged` and names the

@@ -29,6 +29,6 @@ backupStorageClasses:
 parametersSchema:
     openAPIV3Schema: MilvusBackupParameters
 providerManaged:
-    supportsPITR: false
+    pitr: None
 restoreParametersSchema:
     openAPIV3Schema: MilvusRestoreParameters

@@ -75,9 +75,9 @@ spec:
           type: boolean
       type: object
   providerManaged:
+    pitr: None
     providerRef:
       name: milvus
-    supportsPITR: false
   restoreParametersSchema:
     openAPIV3Schema:
       description: |-
