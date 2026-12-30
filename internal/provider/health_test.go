@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -43,7 +43,7 @@ func releaseStatefulSet(name, release string, replicas, ready int32) *appsv1.Sta
 }
 
 func TestStatusRequiresHealthyDependencies(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	cr := newMilvusCR(milvusapi.StatusHealthy, testEndpoint)
 	// The operator stays Healthy while a dependency is down.
 	cr.Status.Conditions = []milvusapi.MilvusCondition{
@@ -62,7 +62,7 @@ func TestStatusRequiresHealthyDependencies(t *testing.T) {
 }
 
 func TestStatusReportsReducedRedundancy(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(milvusapi.StatusHealthy, testEndpoint)))
 	for _, obj := range []client.Object{
 		milvusDeployment("test-milvus-milvus-querynode-0", "querynode", 2, 1),
@@ -87,7 +87,7 @@ func TestStatusReportsReducedRedundancy(t *testing.T) {
 }
 
 func TestStatusReadyWithoutMessageWhenFullyReady(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(milvusapi.StatusHealthy, testEndpoint)))
 	require.NoError(t, c.Client().Create(context.Background(), milvusDeployment("test-milvus-milvus-standalone", "standalone", 1, 1)))
 	require.NoError(t, c.Client().Create(context.Background(), releaseStatefulSet("test-milvus-etcd", "test-milvus-etcd", 1, 1)))
@@ -102,7 +102,7 @@ func TestStatusReadyWithoutMessageWhenFullyReady(t *testing.T) {
 // Seen live: with etcd gone the operator still reported Healthy for about
 // 45s while the standalone pod was already unready.
 func TestStatusWorkloadWithoutReadyPodsIsNotReady(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(milvusapi.StatusHealthy, testEndpoint)))
 	require.NoError(t, c.Client().Create(context.Background(), milvusDeployment("test-milvus-milvus-standalone", "standalone", 1, 0)))
 	require.NoError(t, c.Client().Create(context.Background(), releaseStatefulSet("test-milvus-etcd", "test-milvus-etcd", 3, 2)))
@@ -138,7 +138,7 @@ func TestEnqueueDependencyInstance(t *testing.T) {
 // The runtime reports the seeding itself; clients get the connection details
 // only once it has finished.
 func TestStatusWhileSeeding(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(milvusapi.StatusHealthy, testEndpoint)))
 	c.SetDataSourceStatus(controller.DataSourceStatus{State: controller.DataSourceStateRestoring, Message: "restoring backup b1"})
 
@@ -153,7 +153,7 @@ func TestStatusWhileSeeding(t *testing.T) {
 // Standalone Milvus is recreated on a change: while its only pod is replaced,
 // clients cannot connect even though the operator still says Healthy.
 func TestStatusRolloutWithoutReadyPodsIsUnavailable(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 	cr := newMilvusCR(milvusapi.StatusHealthy, testEndpoint)
 	cr.Spec.Com.Image, cr.Status.CurrentImage = "milvusdb/milvus:v2.6.27", "milvusdb/milvus:v2.6.25"
 	cr.Status.Conditions = []milvusapi.MilvusCondition{{
@@ -169,5 +169,5 @@ func TestStatusRolloutWithoutReadyPodsIsUnavailable(t *testing.T) {
 	assert.Equal(t, reasonComponentsNotReady, status.AvailableReason)
 	assert.True(t, status.ConnectionDetails.IsEmpty())
 	require.Len(t, status.Operations, 1)
-	assert.Equal(t, corev1alpha1.ConditionUpgrading, status.Operations[0].Type)
+	assert.Equal(t, oecorev1.ConditionUpgrading, status.Operations[0].Type)
 }

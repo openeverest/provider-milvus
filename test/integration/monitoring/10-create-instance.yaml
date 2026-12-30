@@ -1,7 +1,7 @@
 # Standalone Instance sending its metrics to the test destination. It still
 # carries the Prometheus parameter earlier releases wrote: deprecated,
 # accepted and ignored.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: monitoring

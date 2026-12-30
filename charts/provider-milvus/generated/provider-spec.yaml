@@ -6557,6 +6557,7 @@ spec:
               type: object
           type: object
       type: milvus
+  defaultTopology: standalone
   defaultVersion: 2.6.27
   monitoring:
     componentTypes:

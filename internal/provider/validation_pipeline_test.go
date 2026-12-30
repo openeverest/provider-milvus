@@ -17,7 +17,7 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
@@ -33,16 +33,17 @@ var _ controller.ReferenceValidator = (*Provider)(nil)
 // skippedFixtures are not whole valid Instances: chainsaw applies them onto an
 // Instance an earlier step created, or expects admission to refuse them.
 var skippedFixtures = map[string]bool{
-	"../../test/integration/scaling/20-scale-out.yaml":      true,
-	"../../test/integration/scaling/30-autoscaling-on.yaml": true,
-	"../../test/integration/core/14-invalid-instance.yaml":  true,
+	"../../test/integration/scaling/20-scale-out.yaml":           true,
+	"../../test/integration/scaling/30-autoscaling-on.yaml":      true,
+	"../../test/integration/core/14-invalid-instance.yaml":       true,
+	"../../test/integration/monitoring/20-drop-destination.yaml": true,
 }
 
 // shippedInstances reads every Instance the examples and test fixtures
 // create.
-func shippedInstances(t *testing.T) map[string]*corev1alpha1.Instance {
+func shippedInstances(t *testing.T) map[string]*oecorev1.Instance {
 	t.Helper()
-	instances := map[string]*corev1alpha1.Instance{}
+	instances := map[string]*oecorev1.Instance{}
 	for _, root := range []string{"../../examples", "../../test"} {
 		require.NoError(t, filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
 			if err != nil || d.IsDir() || filepath.Ext(path) != ".yaml" ||
@@ -63,7 +64,7 @@ func shippedInstances(t *testing.T) map[string]*corev1alpha1.Instance {
 				if yaml.Unmarshal(doc, &meta) != nil || meta.Kind != "Instance" {
 					continue
 				}
-				in := &corev1alpha1.Instance{}
+				in := &oecorev1.Instance{}
 				require.NoError(t, yaml.UnmarshalStrict(doc, in), path)
 				if skippedFixtures[filepath.ToSlash(path)] {
 					continue
@@ -90,21 +91,21 @@ func TestShippedInstancesPassValidation(t *testing.T) {
 func TestValidateReportsFieldPaths(t *testing.T) {
 	v := validationtest.New(t, New(), shippedProviderSpecPath)
 	tests := map[string]struct {
-		spec corev1alpha1.InstanceSpec
+		spec oecorev1.InstanceSpec
 		want string
 	}{
 		"memory below the minimum": {
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {Type: "milvus", Resources: resources(t, map[corev1.ResourceName]string{"memory": "256Mi"}, nil)},
 				},
 			},
 			want: "spec.components[standalone].resources.limits.memory",
 		},
 		"unknown message stream": {
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{MessageStreamType: "kafka"},
 				})},
 				Components: clusterComponents(),
@@ -112,9 +113,9 @@ func TestValidateReportsFieldPaths(t *testing.T) {
 			want: "spec.topology.parameters.dependencies.messageStreamType",
 		},
 		"configuration that is not YAML": {
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {Type: "milvus", Parameters: configParams(t, "a: [b")},
 				},
 			},
@@ -132,16 +133,16 @@ func TestValidateReportsFieldPaths(t *testing.T) {
 
 func TestValidateTransition(t *testing.T) {
 	v := validationtest.New(t, New(), shippedProviderSpecPath)
-	clusterWith := func(deps cluster.ClusterDependencies) corev1alpha1.InstanceSpec {
-		return corev1alpha1.InstanceSpec{
-			Topology:   &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{Dependencies: &deps})},
+	clusterWith := func(deps cluster.ClusterDependencies) oecorev1.InstanceSpec {
+		return oecorev1.InstanceSpec{
+			Topology:   &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{Dependencies: &deps})},
 			Components: clusterComponents(),
 		}
 	}
-	standaloneWith := func(deps standalone.StandaloneDependencies) corev1alpha1.InstanceSpec {
-		return corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{Dependencies: &deps})},
-			Components: map[string]corev1alpha1.ComponentSpec{
+	standaloneWith := func(deps standalone.StandaloneDependencies) oecorev1.InstanceSpec {
+		return oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{Dependencies: &deps})},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {Type: "milvus"},
 			},
 		}
@@ -156,13 +157,18 @@ func TestValidateTransition(t *testing.T) {
 	externalEtcd := func(rootPath string) *dependencies.Etcd {
 		return &dependencies.Etcd{External: true, Endpoints: []string{"etcd:2379"}, RootPath: rootPath}
 	}
-	versionOnly := func(version string) corev1alpha1.InstanceSpec {
-		return corev1alpha1.InstanceSpec{Version: version}
+	// versionOnly names no topology, so it runs the default one, standalone,
+	// whose component it has to name.
+	versionOnly := func(version string) oecorev1.InstanceSpec {
+		return oecorev1.InstanceSpec{
+			Version:    version,
+			Components: map[string]oecorev1.ComponentSpec{common.ComponentStandalone: {Type: "milvus"}},
+		}
 	}
 
 	tests := map[string]struct {
-		old, in   corev1alpha1.InstanceSpec
-		oldStatus func(*corev1alpha1.Instance)
+		old, in   oecorev1.InstanceSpec
+		oldStatus func(*oecorev1.Instance)
 		wantField string
 	}{
 		"topology": {
@@ -206,22 +212,22 @@ func TestValidateTransition(t *testing.T) {
 			old: withVersion(clusterWith(cluster.ClusterDependencies{}), "2.6.11"),
 			in:  withVersion(clusterWith(cluster.ClusterDependencies{}), "2.6.15"),
 		},
-		"downgrade of an instance that names no components": {
+		"downgrade of an instance that names no topology": {
 			old: versionOnly("2.6.15"), in: versionOnly("2.6.11"),
 			wantField: "spec.components[standalone].version",
 		},
 		"reverting an edit a reference error held back": {
 			old: standaloneWith(standalone.StandaloneDependencies{}), in: clusterWith(cluster.ClusterDependencies{}),
-			oldStatus: func(old *corev1alpha1.Instance) {
+			oldStatus: func(old *oecorev1.Instance) {
 				old.Status.Conditions = []metav1.Condition{{
-					Type: corev1alpha1.ConditionReady, Status: metav1.ConditionFalse, Reason: corev1alpha1.ReasonInvalidReference,
+					Type: oecorev1.ConditionReady, Status: metav1.ConditionFalse, Reason: oecorev1.ReasonInvalidReference,
 				}}
 			},
 		},
 		"reverting an edit not reconciled yet": {
 			old: withVersion(clusterWith(cluster.ClusterDependencies{}), "2.6.15"),
 			in:  withVersion(clusterWith(cluster.ClusterDependencies{}), "2.6.11"),
-			oldStatus: func(old *corev1alpha1.Instance) {
+			oldStatus: func(old *oecorev1.Instance) {
 				old.Generation, old.Status.ObservedGeneration = 3, 2
 			},
 		},
@@ -248,7 +254,7 @@ func TestValidateTransition(t *testing.T) {
 		},
 		"anything goes before the instance is created": {
 			old: standaloneWith(standalone.StandaloneDependencies{}), in: clusterWith(cluster.ClusterDependencies{}),
-			oldStatus: func(old *corev1alpha1.Instance) {
+			oldStatus: func(old *oecorev1.Instance) {
 				old.Status.ObservedGeneration = 0
 			},
 		},
@@ -289,8 +295,8 @@ func TestValidatePulsarInUse(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			existing := &milvusapi.Milvus{Spec: milvusapi.MilvusSpec{Mode: milvusapi.MilvusModeCluster, Dep: &tt.applied}}
-			in := newInstance(corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, invalidPulsar)},
+			in := newInstance(oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, invalidPulsar)},
 			})
 			err := validatePulsarInUse(existing, in)
 			if tt.wantErr == "" {
@@ -302,22 +308,22 @@ func TestValidatePulsarInUse(t *testing.T) {
 	}
 }
 
-func newInstance(spec corev1alpha1.InstanceSpec) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func newInstance(spec oecorev1.InstanceSpec) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec:       withProviderRef(spec),
 	}
 }
 
-func withVersion(spec corev1alpha1.InstanceSpec, version string) corev1alpha1.InstanceSpec {
+func withVersion(spec oecorev1.InstanceSpec, version string) oecorev1.InstanceSpec {
 	spec.Version = version
 	return spec
 }
 
-func clusterComponents() map[string]corev1alpha1.ComponentSpec {
-	components := map[string]corev1alpha1.ComponentSpec{}
+func clusterComponents() map[string]oecorev1.ComponentSpec {
+	components := map[string]oecorev1.ComponentSpec{}
 	for _, name := range allowedComponentsForTopology("cluster") {
-		components[name] = corev1alpha1.ComponentSpec{Type: "milvus", Replicas: ptr.To(int32(1))}
+		components[name] = oecorev1.ComponentSpec{Type: "milvus", Replicas: ptr.To(int32(1))}
 	}
 	return components
 }

@@ -1,7 +1,7 @@
 package provider
 
 import (
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"k8s.io/utils/ptr"
 
@@ -89,7 +89,7 @@ func buildDependencies(c *controller.Context, topologyType string, storageParam 
 
 // clusterDependencyParams decodes the cluster dependency parameters, returning
 // an empty set when none are given.
-func clusterDependencyParams(in *corev1alpha1.Instance) cluster.ClusterDependencies {
+func clusterDependencyParams(in *oecorev1.Instance) cluster.ClusterDependencies {
 	var params cluster.ClusterTopologyParameters
 	if tryDecodeTopologyParameters(in, &params) && params.Dependencies != nil {
 		return *params.Dependencies

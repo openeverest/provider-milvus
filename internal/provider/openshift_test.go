@@ -11,13 +11,13 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 )
 
-func openShiftContext(t *testing.T, instance *corev1alpha1.Instance, objs ...client.Object) *controller.Context {
+func openShiftContext(t *testing.T, instance *oecorev1.Instance, objs ...client.Object) *controller.Context {
 	t.Helper()
 	mapper := meta.NewDefaultRESTMapper(nil)
 	mapper.Add(sccKind.WithVersion("v1"), meta.RESTScopeRoot)

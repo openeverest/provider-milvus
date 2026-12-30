@@ -2,7 +2,7 @@
 # translation onto the Milvus CR: engine configuration, pod customization,
 # deployment groups and probe tuning. Starts one
 # version behind so the suite can upgrade it.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: features

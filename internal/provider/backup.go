@@ -18,9 +18,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	milvusbackup "github.com/openeverest/provider-milvus/definition/backupclasses/milvus-backup"
@@ -39,8 +39,8 @@ const minRestoreVersion = "2.6.12"
 
 var collectionSuffixPattern = regexp.MustCompile(`^[A-Za-z0-9_]*$`)
 
-func jobRef(name string) *commonv1alpha1.TypedObjectRef {
-	return &commonv1alpha1.TypedObjectRef{Group: "batch", Kind: "Job", Name: name}
+func jobRef(name string) *commonv1.TypedObjectRef {
+	return &commonv1.TypedObjectRef{Group: "batch", Kind: "Job", Name: name}
 }
 
 // healthyMilvus returns the instance's Milvus CR, or a reason to wait.
@@ -67,13 +67,13 @@ func decodeParameters(raw *runtime.RawExtension, into any) error {
 
 // SyncBackup runs `milvus-backup create` in a Job owned by the Backup, or
 // reports the CronJob Job a scheduled Backup mirrors.
-func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	name := createJobName(backup)
 	pending := func(message string) (controller.BackupExecutionStatus, error) {
-		return controller.BackupExecutionStatus{State: backupv1alpha1.BackupStatePending, Message: message}, nil
+		return controller.BackupExecutionStatus{State: backupv1.BackupStatePending, Message: message}, nil
 	}
 	failed := func(message string) (controller.BackupExecutionStatus, error) {
-		return controller.BackupExecutionStatus{State: backupv1alpha1.BackupStateFailed, Message: message}, nil
+		return controller.BackupExecutionStatus{State: backupv1.BackupStateFailed, Message: message}, nil
 	}
 
 	job, err := existingJob(c, backup.Namespace, name)
@@ -131,13 +131,13 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	}
 	switch {
 	case state.succeeded:
-		status.State = backupv1alpha1.BackupStateSucceeded
+		status.State = backupv1.BackupStateSucceeded
 	case state.failed:
-		status.State = backupv1alpha1.BackupStateFailed
+		status.State = backupv1.BackupStateFailed
 	case state.running:
-		status.State = backupv1alpha1.BackupStateRunning
+		status.State = backupv1.BackupStateRunning
 	default:
-		status.State = backupv1alpha1.BackupStatePending
+		status.State = backupv1.BackupStatePending
 	}
 	return status, nil
 }
@@ -191,8 +191,8 @@ func existingJob(c *controller.Context, namespace, name string) (*batchv1.Job, e
 
 // CleanupBackup deletes the backup's data with `milvus-backup delete` unless
 // the Backup retains it or never produced any.
-func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
-	if backup.Spec.DeletionPolicy == backupv1alpha1.BackupDeletionPolicyRetain {
+func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
+	if backup.Spec.DeletionPolicy == backupv1.BackupDeletionPolicyRetain {
 		return true, nil
 	}
 	produced, err := backupProducedData(c, backup)
@@ -255,7 +255,7 @@ func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.B
 // backupProducedData reports whether milvus-backup finished writing the
 // backup. The runtime already moved the Backup to Deleting, so the create Job
 // is what still knows; without it, a completion time is the best evidence.
-func backupProducedData(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+func backupProducedData(c *controller.Context, backup *backupv1.Backup) (bool, error) {
 	job, err := existingJob(c, backup.Namespace, createJobName(backup))
 	if err != nil {
 		return false, err
@@ -269,13 +269,13 @@ func backupProducedData(c *controller.Context, backup *backupv1alpha1.Backup) (b
 
 // SyncRestore runs `milvus-backup restore` into the target instance in a Job
 // owned by the Restore.
-func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	name := backupJobName(restore.Name, operationRestore)
 	pending := func(message string) (controller.RestoreExecutionStatus, error) {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStatePending, Message: message}, nil
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStatePending, Message: message}, nil
 	}
 	failed := func(message string) (controller.RestoreExecutionStatus, error) {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStateFailed, Message: message}, nil
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStateFailed, Message: message}, nil
 	}
 
 	job, err := existingJob(c, restore.Namespace, name)
@@ -283,7 +283,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 		return controller.RestoreExecutionStatus{}, err
 	}
 	if job == nil {
-		if restore.Spec.DataSource.Type != backupv1alpha1.DataSourceTypeBackup || restore.Spec.DataSource.Backup == nil {
+		if restore.Spec.DataSource.Type != backupv1.DataSourceTypeBackup || restore.Spec.DataSource.Backup == nil {
 			return failed("only restores from a Backup are supported")
 		}
 		var params milvusbackup.MilvusRestoreParameters
@@ -293,7 +293,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 		if !collectionSuffixPattern.MatchString(params.CollectionSuffix) {
 			return failed("collectionSuffix may only contain letters, digits and underscores")
 		}
-		source := &backupv1alpha1.Backup{}
+		source := &backupv1.Backup{}
 		if err := c.Get(source, restore.Spec.DataSource.Backup.BackupRef.Name); err != nil {
 			if apierrors.IsNotFound(err) {
 				return pending("waiting for the source Backup")
@@ -301,8 +301,8 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 			return controller.RestoreExecutionStatus{}, fmt.Errorf("get source Backup: %w", err)
 		}
 		switch source.Status.State {
-		case backupv1alpha1.BackupStateSucceeded:
-		case backupv1alpha1.BackupStateFailed, backupv1alpha1.BackupStateError:
+		case backupv1.BackupStateSucceeded:
+		case backupv1.BackupStateFailed, backupv1.BackupStateError:
 			return failed(fmt.Sprintf("source Backup %q failed", source.Name))
 		default:
 			return pending(fmt.Sprintf("waiting for source Backup %q to succeed", source.Name))
@@ -361,20 +361,20 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 	}
 	switch {
 	case state.succeeded:
-		status.State = backupv1alpha1.RestoreStateSucceeded
+		status.State = backupv1.RestoreStateSucceeded
 	case state.failed:
-		status.State = backupv1alpha1.RestoreStateFailed
+		status.State = backupv1.RestoreStateFailed
 	case state.running:
-		status.State = backupv1alpha1.RestoreStateRunning
+		status.State = backupv1.RestoreStateRunning
 	default:
-		status.State = backupv1alpha1.RestoreStatePending
+		status.State = backupv1.RestoreStatePending
 	}
 	return status, nil
 }
 
 // CleanupRestore has nothing to do: the Job and its ConfigMap are owned by
 // the Restore and garbage-collected with it.
-func (p *Provider) CleanupRestore(_ *controller.Context, _ *backupv1alpha1.Restore) (bool, error) {
+func (p *Provider) CleanupRestore(_ *controller.Context, _ *backupv1.Restore) (bool, error) {
 	return true, nil
 }
 
@@ -393,7 +393,7 @@ func (p *Provider) RestoreWatches() []controller.WatchConfig {
 
 // activeRestore reports whether a Restore into the instance is unfinished.
 func activeRestore(c *controller.Context) (bool, error) {
-	restores := &backupv1alpha1.RestoreList{}
+	restores := &backupv1.RestoreList{}
 	if err := c.Client().List(c.Context(), restores,
 		client.InNamespace(c.Namespace()),
 		client.MatchingFields{controller.IndexRestoreInstanceName: c.Name()},
@@ -406,7 +406,7 @@ func activeRestore(c *controller.Context) (bool, error) {
 			continue
 		}
 		switch restore.Status.State {
-		case backupv1alpha1.RestoreStateSucceeded, backupv1alpha1.RestoreStateFailed:
+		case backupv1.RestoreStateSucceeded, backupv1.RestoreStateFailed:
 		default:
 			return true, nil
 		}
@@ -426,7 +426,7 @@ func syncDataSource(c *controller.Context) error {
 		}
 		c.SetDataSourceStatus(controller.DataSourceStatus{
 			State:   controller.DataSourceStateWaiting,
-			Reason:  corev1alpha1.ReasonDataSourceWaitingForCluster,
+			Reason:  oecorev1.ReasonDataSourceWaitingForCluster,
 			Message: wait,
 		})
 		return nil
@@ -440,7 +440,7 @@ func syncDataSource(c *controller.Context) error {
 // enqueueRestoreInstance maps a Restore to the Instance it targets, so the
 // Instance leaves the Restoring phase as soon as the Restore finishes.
 func enqueueRestoreInstance(_ context.Context, obj client.Object) []reconcile.Request {
-	restore, ok := obj.(*backupv1alpha1.Restore)
+	restore, ok := obj.(*backupv1.Restore)
 	if !ok || restore.Spec.InstanceRef.Name == "" {
 		return nil
 	}

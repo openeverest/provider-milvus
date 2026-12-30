@@ -1,6 +1,6 @@
 # An Instance the provider refuses at admission: its memory is below the
 # minimum.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: invalid-instance

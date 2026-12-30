@@ -18,8 +18,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
@@ -67,7 +67,7 @@ func milvusBackupName(backupName string) string {
 
 // backupLocation is where a Backup's data lives in its BackupStorage.
 type backupLocation struct {
-	storage  *backupv1alpha1.BackupStorage
+	storage  *backupv1.BackupStorage
 	rootPath string
 	name     string
 }
@@ -75,14 +75,14 @@ type backupLocation struct {
 // resolveBackupLocation finds a Backup's data: an imported Backup names its
 // path under the storage's prefix, any other one is under the path its origin
 // Instance writes to.
-func resolveBackupLocation(c *controller.Context, backup *backupv1alpha1.Backup) (backupLocation, error) {
+func resolveBackupLocation(c *controller.Context, backup *backupv1.Backup) (backupLocation, error) {
 	bs, err := c.BackupStorage(backup.Spec.StorageRef.Name)
 	if err != nil {
 		return backupLocation{}, err
 	}
 	location := backupLocation{storage: bs}
 	switch backup.Spec.Origin.Type {
-	case backupv1alpha1.BackupOriginTypeExternal:
+	case backupv1.BackupOriginTypeExternal:
 		if backup.Spec.Origin.External == nil {
 			return backupLocation{}, fmt.Errorf("external Backup %q has no origin.external.path", backup.Name)
 		}
@@ -99,7 +99,7 @@ func resolveBackupLocation(c *controller.Context, backup *backupv1alpha1.Backup)
 		}
 		origin := c.Instance()
 		if name := backup.Spec.Origin.InstanceRef.Name; name != origin.Name {
-			origin = &corev1alpha1.Instance{}
+			origin = &oecorev1.Instance{}
 			if err := c.Get(origin, name); err != nil {
 				if apierrors.IsNotFound(err) {
 					return backupLocation{}, fmt.Errorf("the path of Backup %q is unknown: its origin Instance %q no longer exists", backup.Name, name)
@@ -107,7 +107,7 @@ func resolveBackupLocation(c *controller.Context, backup *backupv1alpha1.Backup)
 				return backupLocation{}, fmt.Errorf("get origin Instance %q: %w", name, err)
 			}
 		}
-		location.rootPath = backupv1alpha1.BackupPath(bs.Spec.Location, origin.Namespace, origin.Name, origin.UID, bs.Name)
+		location.rootPath = backupv1.BackupPath(bs.Spec.Location, origin.Namespace, origin.Name, origin.UID, bs.Name)
 		location.name = milvusBackupName(backup.Name)
 	}
 	return location, nil
@@ -144,7 +144,7 @@ func secretEnv(name, secret, key string) corev1.EnvVar {
 }
 
 // backupStorageEnv passes the BackupStorage keys to milvus-backup.
-func backupStorageEnv(bs *backupv1alpha1.BackupStorage) []corev1.EnvVar {
+func backupStorageEnv(bs *backupv1.BackupStorage) []corev1.EnvVar {
 	secret := bs.Spec.Authentication.CredentialsSecretRef.Name
 	return []corev1.EnvVar{
 		secretEnv("BACKUP_STORAGE_AUTH_ACCESS_KEY_ID", secret, s3.KeyAWSAccessKeyID),

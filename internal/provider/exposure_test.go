@@ -10,36 +10,36 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
 
-func newTestContextWithObjects(t *testing.T, spec corev1alpha1.InstanceSpec, objs ...client.Object) *controller.Context {
+func newTestContextWithObjects(t *testing.T, spec oecorev1.InstanceSpec, objs ...client.Object) *controller.Context {
 	t.Helper()
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec:       spec,
 	}
-	provider := &corev1alpha1.Provider{ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName}}
+	provider := &oecorev1.Provider{ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName}}
 	all := append([]client.Object{instance, provider}, objs...)
 	fakeClient := fakeClientBuilder(t).WithObjects(all...).Build()
 	return controller.NewContext(context.Background(), fakeClient, instance, common.ProviderName)
 }
 
-func lbService(serviceType corev1.ServiceType) *corev1alpha1.Service {
-	return &corev1alpha1.Service{Type: serviceType}
+func lbService(serviceType corev1.ServiceType) *oecorev1.Service {
+	return &oecorev1.Service{Type: serviceType}
 }
 
 func TestBuildMilvusSpecServiceExposure(t *testing.T) {
 	t.Run("standalone maps service type and annotations", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {
-					Service: &corev1alpha1.Service{
+					Service: &oecorev1.Service{
 						Type:        corev1.ServiceTypeLoadBalancer,
 						Annotations: map[string]string{"foo": "bar"},
 					},
@@ -53,9 +53,9 @@ func TestBuildMilvusSpecServiceExposure(t *testing.T) {
 	})
 
 	t.Run("cluster maps proxy service type", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentProxy: {Service: lbService(corev1.ServiceTypeNodePort)},
 			},
 		})
@@ -65,9 +65,9 @@ func TestBuildMilvusSpecServiceExposure(t *testing.T) {
 	})
 
 	t.Run("defaults leave service type empty", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology:   &corev1alpha1.TopologySpec{Type: "standalone"},
-			Components: map[string]corev1alpha1.ComponentSpec{common.ComponentStandalone: {}},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology:   &oecorev1.TopologySpec{Type: "standalone"},
+			Components: map[string]oecorev1.ComponentSpec{common.ComponentStandalone: {}},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -76,7 +76,7 @@ func TestBuildMilvusSpecServiceExposure(t *testing.T) {
 }
 
 func TestResolveEndpointClusterIP(t *testing.T) {
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{})
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{})
 	cr := &milvusapi.Milvus{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec:       milvusapi.MilvusSpec{Com: milvusapi.MilvusComponents{Standalone: &milvusapi.MilvusStandalone{}}},
@@ -89,7 +89,7 @@ func TestResolveEndpointClusterIP(t *testing.T) {
 }
 
 func TestResolveEndpointLoadBalancer(t *testing.T) {
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{})
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{})
 	cr := &milvusapi.Milvus{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec: milvusapi.MilvusSpec{Com: milvusapi.MilvusComponents{
@@ -123,7 +123,7 @@ func TestResolveEndpointNodePort(t *testing.T) {
 			{Type: corev1.NodeExternalIP, Address: "198.51.100.7"},
 		}},
 	}
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{}, service, node)
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{}, service, node)
 
 	cr := &milvusapi.Milvus{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
@@ -139,7 +139,7 @@ func TestResolveEndpointNodePort(t *testing.T) {
 }
 
 func TestResolveEndpointNodePortNotReady(t *testing.T) {
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{})
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{})
 	cr := &milvusapi.Milvus{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec: milvusapi.MilvusSpec{Com: milvusapi.MilvusComponents{
@@ -168,12 +168,12 @@ func TestServiceTypeFromSpecClusterIgnoresDefaultedStandalone(t *testing.T) {
 }
 
 func TestValidateServiceExposure(t *testing.T) {
-	valid := map[string]corev1alpha1.ComponentSpec{
+	valid := map[string]oecorev1.ComponentSpec{
 		common.ComponentStandalone: {Service: lbService(corev1.ServiceTypeLoadBalancer)},
 	}
 	assert.NoError(t, validateServiceExposure(valid, "standalone"))
 
-	invalid := map[string]corev1alpha1.ComponentSpec{
+	invalid := map[string]oecorev1.ComponentSpec{
 		common.ComponentStandalone: {Service: lbService(corev1.ServiceTypeExternalName)},
 	}
 	err := validateServiceExposure(invalid, "standalone")

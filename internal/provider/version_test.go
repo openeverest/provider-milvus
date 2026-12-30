@@ -8,43 +8,43 @@ import (
 	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
 
-func catalogProviderSpec() corev1alpha1.ProviderSpec {
+func catalogProviderSpec() oecorev1.ProviderSpec {
 	versions := []string{"2.6.10", "2.6.11", "2.6.15", "2.6.15-gpu"}
-	components := map[string]corev1alpha1.Component{}
-	catalog := make([]corev1alpha1.ComponentVersion, 0, len(versions))
-	bundles := make([]corev1alpha1.VersionBundle, 0, len(versions))
+	components := map[string]oecorev1.Component{}
+	catalog := make([]oecorev1.ComponentVersion, 0, len(versions))
+	bundles := make([]oecorev1.VersionBundle, 0, len(versions))
 	for _, version := range versions {
-		catalog = append(catalog, corev1alpha1.ComponentVersion{Version: version, Image: "milvusdb/milvus:v" + version})
+		catalog = append(catalog, oecorev1.ComponentVersion{Version: version, Image: "milvusdb/milvus:v" + version})
 		bundle := map[string]string{}
 		for _, name := range []string{common.ComponentStandalone, common.ComponentProxy, common.ComponentMixCoord, common.ComponentDataNode, common.ComponentQueryNode, common.ComponentStreaming} {
-			components[name] = corev1alpha1.Component{Type: "milvus"}
+			components[name] = oecorev1.Component{Type: "milvus"}
 			bundle[name] = version
 		}
-		bundles = append(bundles, corev1alpha1.VersionBundle{Name: version, Components: bundle})
+		bundles = append(bundles, oecorev1.VersionBundle{Name: version, Components: bundle})
 	}
-	return corev1alpha1.ProviderSpec{
+	return oecorev1.ProviderSpec{
 		Components:     components,
-		ComponentTypes: map[string]corev1alpha1.ComponentType{"milvus": {Versions: catalog}},
+		ComponentTypes: map[string]oecorev1.ComponentType{"milvus": {Versions: catalog}},
 		Versions:       bundles,
 	}
 }
 
-func clusterAtVersion(version string, components map[string]corev1alpha1.ComponentSpec) corev1alpha1.InstanceSpec {
-	return corev1alpha1.InstanceSpec{
+func clusterAtVersion(version string, components map[string]oecorev1.ComponentSpec) oecorev1.InstanceSpec {
+	return oecorev1.InstanceSpec{
 		Version:    version,
-		Topology:   &corev1alpha1.TopologySpec{Type: "cluster"},
+		Topology:   &oecorev1.TopologySpec{Type: "cluster"},
 		Components: components,
 	}
 }
 
 // deployedMilvus is the Milvus CR the provider applied for spec.
-func deployedMilvus(t *testing.T, spec corev1alpha1.InstanceSpec) *milvusapi.Milvus {
+func deployedMilvus(t *testing.T, spec oecorev1.InstanceSpec) *milvusapi.Milvus {
 	t.Helper()
 	milvusSpec, err := BuildMilvusSpec(newTestContextWithProviderSpec(t, catalogProviderSpec(), spec))
 	require.NoError(t, err)
@@ -58,7 +58,7 @@ func TestValidateNoDowngrade(t *testing.T) {
 	tests := []struct {
 		name     string
 		deployed *milvusapi.Milvus
-		spec     corev1alpha1.InstanceSpec
+		spec     oecorev1.InstanceSpec
 		wantErr  string
 	}{
 		{
@@ -80,7 +80,7 @@ func TestValidateNoDowngrade(t *testing.T) {
 		{
 			name:     "component pinned below its deployed version is rejected",
 			deployed: deployedMilvus(t, clusterAtVersion("2.6.15", nil)),
-			spec: clusterAtVersion("2.6.15", map[string]corev1alpha1.ComponentSpec{
+			spec: clusterAtVersion("2.6.15", map[string]oecorev1.ComponentSpec{
 				common.ComponentQueryNode: {Version: "2.6.11"},
 			}),
 			wantErr: `component "queryNode" cannot be downgraded from 2.6.15 to 2.6.11`,

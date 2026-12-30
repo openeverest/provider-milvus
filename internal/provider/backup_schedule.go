@@ -21,9 +21,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	milvusbackup "github.com/openeverest/provider-milvus/definition/backupclasses/milvus-backup"
@@ -55,7 +55,7 @@ var dnsLabelInvalid = regexp.MustCompile(`[^a-z0-9-]+`)
 
 // createJobName is the Job that writes the backup: owned by the Backup when
 // taken on demand, started by a CronJob and named after it when scheduled.
-func createJobName(backup *backupv1alpha1.Backup) string {
+func createJobName(backup *backupv1.Backup) string {
 	if backup.Spec.ScheduleName != "" {
 		return backup.Name
 	}
@@ -64,9 +64,9 @@ func createJobName(backup *backupv1alpha1.Backup) string {
 
 // scheduledRunWithoutJob keeps the outcome of a scheduled run once the
 // CronJob's history limit removed its Job.
-func scheduledRunWithoutJob(backup *backupv1alpha1.Backup) controller.BackupExecutionStatus {
+func scheduledRunWithoutJob(backup *backupv1.Backup) controller.BackupExecutionStatus {
 	switch backup.Status.State {
-	case backupv1alpha1.BackupStateSucceeded, backupv1alpha1.BackupStateFailed:
+	case backupv1.BackupStateSucceeded, backupv1.BackupStateFailed:
 		return controller.BackupExecutionStatus{
 			State:             backup.Status.State,
 			Message:           backup.Status.Message,
@@ -77,7 +77,7 @@ func scheduledRunWithoutJob(backup *backupv1alpha1.Backup) controller.BackupExec
 		}
 	default:
 		return controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStateFailed,
+			State:   backupv1.BackupStateFailed,
 			Message: "the scheduled backup's Job was removed before it finished",
 		}
 	}
@@ -158,7 +158,7 @@ func schedulesSuspended(c *controller.Context) (bool, error) {
 	return activeRestore(c)
 }
 
-func applyBackupSchedule(c *controller.Context, cr *milvusapi.Milvus, name string, location backupLocation, schedule corev1alpha1.InstanceBackupSchedule, suspend bool) error {
+func applyBackupSchedule(c *controller.Context, cr *milvusapi.Milvus, name string, location backupLocation, schedule oecorev1.InstanceBackupSchedule, suspend bool) error {
 	if _, err := cron.ParseStandard(schedule.Cron); err != nil || strings.HasPrefix(schedule.Cron, "TZ=") || strings.HasPrefix(schedule.Cron, "CRON_TZ=") {
 		return &controller.BackupConfigError{
 			Reason:  "InvalidSchedule",
@@ -266,7 +266,7 @@ func enforceRetention(c *controller.Context, now time.Time) error {
 	if backup == nil {
 		return nil
 	}
-	retention := map[string]*corev1alpha1.BackupScheduleRetention{}
+	retention := map[string]*oecorev1.BackupScheduleRetention{}
 	for _, storage := range backup.Storages {
 		for _, schedule := range storage.Schedules {
 			retention[schedule.Name] = schedule.Retention
@@ -287,22 +287,22 @@ func enforceRetention(c *controller.Context, now time.Time) error {
 	return nil
 }
 
-func expiredBackups(backups []backupv1alpha1.Backup, retention map[string]*corev1alpha1.BackupScheduleRetention, now time.Time) []*backupv1alpha1.Backup {
-	succeeded := map[string][]*backupv1alpha1.Backup{}
-	failed := map[string][]*backupv1alpha1.Backup{}
+func expiredBackups(backups []backupv1.Backup, retention map[string]*oecorev1.BackupScheduleRetention, now time.Time) []*backupv1.Backup {
+	succeeded := map[string][]*backupv1.Backup{}
+	failed := map[string][]*backupv1.Backup{}
 	for i := range backups {
 		b := &backups[i]
 		if _, scheduled := retention[b.Spec.ScheduleName]; !scheduled || b.DeletionTimestamp != nil {
 			continue
 		}
 		switch {
-		case b.Status.State == backupv1alpha1.BackupStateSucceeded && b.Status.CompletedAt != nil:
+		case b.Status.State == backupv1.BackupStateSucceeded && b.Status.CompletedAt != nil:
 			succeeded[b.Spec.ScheduleName] = append(succeeded[b.Spec.ScheduleName], b)
-		case b.Status.State == backupv1alpha1.BackupStateFailed:
+		case b.Status.State == backupv1.BackupStateFailed:
 			failed[b.Spec.ScheduleName] = append(failed[b.Spec.ScheduleName], b)
 		}
 	}
-	var expired []*backupv1alpha1.Backup
+	var expired []*backupv1.Backup
 	for schedule, policy := range retention {
 		if runs := failed[schedule]; len(runs) > keptFailedRuns {
 			sort.Slice(runs, func(i, j int) bool { return runs[i].CreationTimestamp.After(runs[j].CreationTimestamp.Time) })
@@ -314,11 +314,11 @@ func expiredBackups(backups []backupv1alpha1.Backup, retention map[string]*corev
 		runs := succeeded[schedule]
 		sort.Slice(runs, func(i, j int) bool { return runs[i].Status.CompletedAt.After(runs[j].Status.CompletedAt.Time) })
 		switch policy.Type {
-		case corev1alpha1.BackupScheduleRetentionTypeCount:
+		case oecorev1.BackupScheduleRetentionTypeCount:
 			if policy.Count != nil && len(runs) > int(*policy.Count) {
 				expired = append(expired, runs[*policy.Count:]...)
 			}
-		case corev1alpha1.BackupScheduleRetentionTypeTime:
+		case oecorev1.BackupScheduleRetentionTypeTime:
 			cutoff, ok := retentionCutoff(policy.Duration, now)
 			if !ok {
 				continue
@@ -361,12 +361,12 @@ func (p *Provider) OperatorBackupType() client.Object {
 
 // Mirror turns a Job started by a backup schedule into a Backup of the same
 // name; every other Job is skipped.
-func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Object) (*backupv1alpha1.Backup, error) {
+func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Object) (*backupv1.Backup, error) {
 	job, ok := obj.(*batchv1.Job)
 	if !ok || job.Labels[backupScheduleLabel] == "" || job.Labels[backupJobInstanceLabel] == "" {
 		return nil, nil
 	}
-	instance := &corev1alpha1.Instance{}
+	instance := &oecorev1.Instance{}
 	if err := cl.Get(ctx, client.ObjectKey{Namespace: job.Namespace, Name: job.Labels[backupJobInstanceLabel]}, instance); err != nil {
 		if apierrors.IsNotFound(err) {
 			return nil, nil
@@ -376,15 +376,15 @@ func (p *Provider) Mirror(ctx context.Context, cl client.Client, obj client.Obje
 	if instance.Spec.ProviderRef.Name != common.ProviderName || instance.Spec.Backup == nil {
 		return nil, nil
 	}
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: job.Name, Namespace: job.Namespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: instance.Name},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: instance.Name},
 			},
 			ClassRef:     instance.Spec.Backup.ClassRef,
-			StorageRef:   commonv1alpha1.ObjectRef{Name: job.Labels[backupStorageLabel]},
+			StorageRef:   commonv1.ObjectRef{Name: job.Labels[backupStorageLabel]},
 			ScheduleName: job.Labels[backupScheduleLabel],
 		},
 	}
@@ -410,7 +410,7 @@ func enqueueScheduledBackup(_ context.Context, obj client.Object) []reconcile.Re
 // enqueueScheduledBackupInstance maps a scheduled Backup to its Instance, which
 // applies the schedule's retention.
 func enqueueScheduledBackupInstance(_ context.Context, obj client.Object) []reconcile.Request {
-	backup, ok := obj.(*backupv1alpha1.Backup)
+	backup, ok := obj.(*backupv1.Backup)
 	if !ok || backup.Spec.ScheduleName == "" || backup.Spec.Origin.InstanceRef == nil {
 		return nil
 	}

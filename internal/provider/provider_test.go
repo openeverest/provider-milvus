@@ -16,7 +16,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/openeverest/openeverest/api/v2/contract"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/components"
@@ -31,13 +31,13 @@ func configParams(t *testing.T, cfg string) *runtime.RawExtension {
 	return &runtime.RawExtension{Raw: raw}
 }
 
-func newTestContext(t *testing.T, spec corev1alpha1.InstanceSpec) *controller.Context {
+func newTestContext(t *testing.T, spec oecorev1.InstanceSpec) *controller.Context {
 	t.Helper()
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec:       spec,
 	}
-	provider := &corev1alpha1.Provider{
+	provider := &oecorev1.Provider{
 		ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName},
 	}
 	fakeClient := fakeClientBuilder(t).WithObjects(instance, provider).Build()
@@ -47,25 +47,25 @@ func newTestContext(t *testing.T, spec corev1alpha1.InstanceSpec) *controller.Co
 func TestMilvusEngineConfig(t *testing.T) {
 	tests := []struct {
 		name       string
-		components map[string]corev1alpha1.ComponentSpec
+		components map[string]oecorev1.ComponentSpec
 		want       milvusapi.Values
 		wantErr    string
 	}{
 		{
 			name:       "no components",
-			components: map[string]corev1alpha1.ComponentSpec{},
+			components: map[string]oecorev1.ComponentSpec{},
 			want:       nil,
 		},
 		{
 			name: "component without configuration",
-			components: map[string]corev1alpha1.ComponentSpec{
+			components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {},
 			},
 			want: nil,
 		},
 		{
 			name: "single component configuration",
-			components: map[string]corev1alpha1.ComponentSpec{
+			components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {
 					Parameters: configParams(t, "log:\n  level: debug\n"),
 				},
@@ -76,7 +76,7 @@ func TestMilvusEngineConfig(t *testing.T) {
 		},
 		{
 			name: "deep merge across components",
-			components: map[string]corev1alpha1.ComponentSpec{
+			components: map[string]oecorev1.ComponentSpec{
 				common.ComponentProxy: {
 					Parameters: configParams(t, "proxy:\n  maxNameLength: 255\n"),
 				},
@@ -91,7 +91,7 @@ func TestMilvusEngineConfig(t *testing.T) {
 		},
 		{
 			name: "nested keys under same section are merged",
-			components: map[string]corev1alpha1.ComponentSpec{
+			components: map[string]oecorev1.ComponentSpec{
 				common.ComponentMixCoord: {
 					Parameters: configParams(t, "dataCoord:\n  segment:\n    maxSize: 1024\n"),
 				},
@@ -108,7 +108,7 @@ func TestMilvusEngineConfig(t *testing.T) {
 		},
 		{
 			name: "invalid yaml returns error",
-			components: map[string]corev1alpha1.ComponentSpec{
+			components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {
 					Parameters: configParams(t, "log: [unclosed"),
 				},
@@ -119,7 +119,7 @@ func TestMilvusEngineConfig(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{Components: tt.components})
+			c := newTestContext(t, oecorev1.InstanceSpec{Components: tt.components})
 			got, err := milvusEngineConfig(c.Instance())
 			if tt.wantErr != "" {
 				require.Error(t, err)
@@ -134,9 +134,9 @@ func TestMilvusEngineConfig(t *testing.T) {
 
 func TestBuildMilvusSpecConfiguration(t *testing.T) {
 	t.Run("standalone config lands in spec.config", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {
 					Parameters: configParams(t, "log:\n  level: info\n"),
 				},
@@ -148,9 +148,9 @@ func TestBuildMilvusSpecConfiguration(t *testing.T) {
 	})
 
 	t.Run("cluster merges config from multiple components", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentProxy: {
 					Parameters: configParams(t, "proxy:\n  maxNameLength: 255\n"),
 				},
@@ -166,9 +166,9 @@ func TestBuildMilvusSpecConfiguration(t *testing.T) {
 	})
 
 	t.Run("no configuration leaves spec.config empty", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {},
 			},
 		})
@@ -179,9 +179,9 @@ func TestBuildMilvusSpecConfiguration(t *testing.T) {
 }
 
 func TestBuildMilvusSpecClusterComponents(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentProxy:    {Replicas: ptr.To(int32(3))},
 			common.ComponentDataNode: {Replicas: ptr.To(int32(5))},
 		},
@@ -202,30 +202,30 @@ func TestBuildMilvusSpecClusterComponents(t *testing.T) {
 	assert.Equal(t, ptr.To(int32(5)), spec.Com.DataNode.Replicas)
 }
 
-func gpuProviderSpec() corev1alpha1.ProviderSpec {
-	components := map[string]corev1alpha1.Component{}
+func gpuProviderSpec() oecorev1.ProviderSpec {
+	components := map[string]oecorev1.Component{}
 	bundle := map[string]string{}
 	for _, name := range []string{common.ComponentStandalone, common.ComponentProxy, common.ComponentMixCoord, common.ComponentDataNode, common.ComponentQueryNode, common.ComponentStreaming} {
-		components[name] = corev1alpha1.Component{Type: "milvus"}
+		components[name] = oecorev1.Component{Type: "milvus"}
 		bundle[name] = "2.6.15-gpu"
 	}
-	return corev1alpha1.ProviderSpec{
+	return oecorev1.ProviderSpec{
 		Components: components,
-		ComponentTypes: map[string]corev1alpha1.ComponentType{"milvus": {Versions: []corev1alpha1.ComponentVersion{
+		ComponentTypes: map[string]oecorev1.ComponentType{"milvus": {Versions: []oecorev1.ComponentVersion{
 			{Version: "2.6.15", Image: "milvusdb/milvus:v2.6.15"},
 			{Version: "2.6.15-gpu", Image: "milvusdb/milvus:v2.6.15-gpu"},
 		}}},
-		Versions: []corev1alpha1.VersionBundle{{Name: "2.6.15-gpu", Components: bundle}},
+		Versions: []oecorev1.VersionBundle{{Name: "2.6.15-gpu", Components: bundle}},
 	}
 }
 
-func newTestContextWithProviderSpec(t *testing.T, providerSpec corev1alpha1.ProviderSpec, spec corev1alpha1.InstanceSpec) *controller.Context {
+func newTestContextWithProviderSpec(t *testing.T, providerSpec oecorev1.ProviderSpec, spec oecorev1.InstanceSpec) *controller.Context {
 	t.Helper()
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		Spec:       spec,
 	}
-	provider := &corev1alpha1.Provider{
+	provider := &oecorev1.Provider{
 		ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName},
 		Spec:       providerSpec,
 	}
@@ -235,9 +235,9 @@ func newTestContextWithProviderSpec(t *testing.T, providerSpec corev1alpha1.Prov
 
 func TestBuildMilvusSpecComponentImages(t *testing.T) {
 	t.Run("bundle keeps one image and the ordered rolling upgrade", func(t *testing.T) {
-		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), corev1alpha1.InstanceSpec{
+		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), oecorev1.InstanceSpec{
 			Version:  "2.6.15-gpu",
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -252,11 +252,11 @@ func TestBuildMilvusSpecComponentImages(t *testing.T) {
 	})
 
 	t.Run("components pinned to one release roll in order on its image", func(t *testing.T) {
-		pinned := corev1alpha1.ComponentSpec{Version: "2.6.15"}
-		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), corev1alpha1.InstanceSpec{
+		pinned := oecorev1.ComponentSpec{Version: "2.6.15"}
+		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), oecorev1.InstanceSpec{
 			Version:  "2.6.15-gpu",
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentProxy:     pinned,
 				common.ComponentMixCoord:  pinned,
 				common.ComponentDataNode:  pinned,
@@ -273,10 +273,10 @@ func TestBuildMilvusSpecComponentImages(t *testing.T) {
 
 	// Live clusters showed the ordered upgrade deadlocking on mixed images.
 	t.Run("image override updates all images at once", func(t *testing.T) {
-		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), corev1alpha1.InstanceSpec{
+		c := newTestContextWithProviderSpec(t, gpuProviderSpec(), oecorev1.InstanceSpec{
 			Version:  "2.6.15-gpu",
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStreaming: {Image: "registry.local/milvus:v2.6.15-gpu"},
 			},
 		})
@@ -290,9 +290,9 @@ func TestBuildMilvusSpecComponentImages(t *testing.T) {
 
 func TestBuildMilvusSpecActiveStandby(t *testing.T) {
 	t.Run("cluster enables active-standby on every coordinator", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentMixCoord: {
 					Replicas:   ptr.To(int32(2)),
 					Parameters: configParams(t, "rootCoord:\n  dmlChannelNum: 32\n"),
@@ -308,7 +308,7 @@ func TestBuildMilvusSpecActiveStandby(t *testing.T) {
 	})
 
 	t.Run("standalone is left to the operator", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{Topology: &corev1alpha1.TopologySpec{Type: "standalone"}})
+		c := newTestContext(t, oecorev1.InstanceSpec{Topology: &oecorev1.TopologySpec{Type: "standalone"}})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
 		assert.Nil(t, spec.Conf)
@@ -326,9 +326,9 @@ func TestValidateMixCoordStandby(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			c := newTestContext(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentMixCoord: {Replicas: ptr.To(tt.replicas), Parameters: disabled},
 				},
 			})
@@ -368,8 +368,8 @@ func TestBuildMilvusSpecLabelsComponentPods(t *testing.T) {
 	}
 
 	t.Run("standalone", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -379,9 +379,9 @@ func TestBuildMilvusSpecLabelsComponentPods(t *testing.T) {
 	})
 
 	t.Run("cluster labels every component, including ones absent from the Instance", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentProxy: {},
 			},
 		})
@@ -402,9 +402,9 @@ func TestBuildMilvusSpecLabelsComponentPods(t *testing.T) {
 }
 
 func TestBuildMilvusSpecComponentResources(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentDataNode: {
 				Resources: resources(t,
 					map[corev1.ResourceName]string{"cpu": "2", "memory": "4Gi"},
@@ -425,9 +425,9 @@ func TestBuildMilvusSpecComponentResources(t *testing.T) {
 }
 
 func TestSyncSeedsAuthAndStatusSurfacesCredentials(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "standalone"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentStandalone: {},
 		},
 	})
@@ -465,10 +465,10 @@ func TestSyncSeedsAuthAndStatusSurfacesCredentials(t *testing.T) {
 
 func TestBuildMilvusSpecTopology(t *testing.T) {
 	t.Run("standalone maps mode, version and replicas", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
 			Version:  "2.6.0",
-			Components: map[string]corev1alpha1.ComponentSpec{
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {Replicas: ptr.To(int32(2))},
 			},
 		})
@@ -482,8 +482,8 @@ func TestBuildMilvusSpecTopology(t *testing.T) {
 	})
 
 	t.Run("unset version falls back to the default", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -491,20 +491,20 @@ func TestBuildMilvusSpecTopology(t *testing.T) {
 	})
 
 	t.Run("unset version resolves the default bundle and image from the Provider", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
 		})
-		provider := &corev1alpha1.Provider{}
+		provider := &oecorev1.Provider{}
 		require.NoError(t, c.Client().Get(context.Background(), client.ObjectKey{Name: common.ProviderName}, provider))
-		provider.Spec = corev1alpha1.ProviderSpec{
-			ComponentTypes: map[string]corev1alpha1.ComponentType{
-				"milvus": {Versions: []corev1alpha1.ComponentVersion{{Version: "2.6.0", Image: "example.com/milvus:v2.6.0"}}},
+		provider.Spec = oecorev1.ProviderSpec{
+			ComponentTypes: map[string]oecorev1.ComponentType{
+				"milvus": {Versions: []oecorev1.ComponentVersion{{Version: "2.6.0", Image: "example.com/milvus:v2.6.0"}}},
 			},
-			Components: map[string]corev1alpha1.Component{
+			Components: map[string]oecorev1.Component{
 				common.ComponentStandalone: {Type: "milvus"},
 			},
 			DefaultVersion: "2.6.0",
-			Versions:       []corev1alpha1.VersionBundle{{Name: "2.6.0"}},
+			Versions:       []oecorev1.VersionBundle{{Name: "2.6.0"}},
 		}
 		require.NoError(t, c.Client().Update(context.Background(), provider))
 
@@ -516,10 +516,10 @@ func TestBuildMilvusSpecTopology(t *testing.T) {
 
 	t.Run("missing Provider CR returns a not-found error", func(t *testing.T) {
 		scheme := runtime.NewScheme()
-		require.NoError(t, corev1alpha1.AddToScheme(scheme))
+		require.NoError(t, oecorev1.AddToScheme(scheme))
 		require.NoError(t, milvusapi.AddToScheme(scheme))
 
-		instance := &corev1alpha1.Instance{
+		instance := &oecorev1.Instance{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 		}
 		fakeClient := fake.NewClientBuilder().WithScheme(scheme).WithObjects(instance).Build()
@@ -543,7 +543,7 @@ func newMilvusCR(status milvusapi.MilvusHealthStatus, endpoint string) *milvusap
 
 func TestProviderStatus(t *testing.T) {
 	t.Run("missing Milvus CR is a wait", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 
 		status, err := New().Status(c)
 		require.NoError(t, err)
@@ -574,7 +574,7 @@ func TestProviderStatus(t *testing.T) {
 	}
 	for _, tt := range notReadyTests {
 		t.Run(tt.name+" status has not converged", func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{})
+			c := newTestContext(t, oecorev1.InstanceSpec{})
 			require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(tt.status, "")))
 
 			status, err := New().Status(c)
@@ -588,7 +588,7 @@ func TestProviderStatus(t *testing.T) {
 	}
 
 	t.Run("healthy status converged and available with a connection URI", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 		require.NoError(t, c.Client().Create(context.Background(), newMilvusCR(milvusapi.StatusHealthy, "my-endpoint.db.svc.cluster.local:19530")))
 
 		status, err := New().Status(c)
@@ -628,7 +628,7 @@ func TestProviderStatus(t *testing.T) {
 	}
 	for _, tt := range rolloutTests {
 		t.Run("healthy status stays available while "+tt.name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{})
+			c := newTestContext(t, oecorev1.InstanceSpec{})
 			cr := newMilvusCR(milvusapi.StatusHealthy, "my-endpoint.db.svc.cluster.local:19530")
 			require.NoError(t, c.Client().Create(context.Background(), cr))
 			tt.prepare(cr)
@@ -644,7 +644,7 @@ func TestProviderStatus(t *testing.T) {
 	}
 
 	t.Run("a new image rolling out is an upgrade", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 		cr := newMilvusCR(milvusapi.StatusHealthy, testEndpoint)
 		cr.Spec.Com.Image, cr.Spec.Com.Version = "milvusdb/milvus:v2.6.27", "2.6.27"
 		cr.Status.CurrentImage, cr.Status.CurrentVersion = "milvusdb/milvus:v2.6.25", "2.6.25"
@@ -658,12 +658,12 @@ func TestProviderStatus(t *testing.T) {
 		assert.False(t, status.Converged)
 		assert.Equal(t, controller.Available, status.Available)
 		assert.Equal(t, []controller.Operation{{
-			Type: corev1alpha1.ConditionUpgrading, Reason: reasonUpgradingVersion, Message: "upgrading Milvus from 2.6.25 to 2.6.27",
+			Type: oecorev1.ConditionUpgrading, Reason: reasonUpgradingVersion, Message: "upgrading Milvus from 2.6.25 to 2.6.27",
 		}}, status.Operations)
 	})
 
 	t.Run("a converged Milvus whose current image lags is not upgrading", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 		cr := newMilvusCR(milvusapi.StatusHealthy, testEndpoint)
 		cr.Spec.Com.Image = "milvusdb/milvus:v2.6.27"
 		cr.Status.CurrentImage = "milvusdb/milvus:v2.6.25"
@@ -676,7 +676,7 @@ func TestProviderStatus(t *testing.T) {
 	})
 
 	t.Run("unhealthy status is a wait while a rollout replaces pods", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 		cr := newMilvusCR(milvusapi.StatusUnhealthy, "")
 		cr.Status.Conditions = []milvusapi.MilvusCondition{
 			{Type: "MilvusReady", Status: corev1.ConditionFalse, Message: "[querynode] not ready"},
@@ -692,7 +692,7 @@ func TestProviderStatus(t *testing.T) {
 	})
 
 	t.Run("healthy status with an unresolved endpoint is unavailable", func(t *testing.T) {
-		c := newTestContext(t, corev1alpha1.InstanceSpec{})
+		c := newTestContext(t, oecorev1.InstanceSpec{})
 		cr := newMilvusCR(milvusapi.StatusHealthy, "")
 		cr.Spec.Com.Standalone = &milvusapi.MilvusStandalone{
 			ServiceComponent: milvusapi.ServiceComponent{ServiceType: corev1.ServiceTypeLoadBalancer},
@@ -711,9 +711,9 @@ func TestProviderStatus(t *testing.T) {
 func TestStatusDesiredReplicas(t *testing.T) {
 	autoscaled := runtime.RawExtension{Raw: []byte(`{"autoscaling":{"maxReplicas":5}}`)}
 	grouped := runtime.RawExtension{Raw: []byte(`{"groups":[{"name":"a","replicas":2},{"name":"b","replicas":3}]}`)}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentProxy:     {Replicas: ptr.To(int32(2))},
 			common.ComponentDataNode:  {Replicas: ptr.To(int32(5)), Parameters: &grouped},
 			common.ComponentQueryNode: {Replicas: ptr.To(int32(2)), Parameters: &autoscaled},

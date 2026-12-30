@@ -7,7 +7,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"sigs.k8s.io/yaml"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
 	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
@@ -119,7 +119,7 @@ func parseMilvusObjectStore(userYAML string) (backupObjectStore, error) {
 
 // backupStorageObjectStore maps an s3 BackupStorage onto the milvus-backup
 // backup side, with backups kept under rootPath in the storage's bucket.
-func backupStorageObjectStore(c *controller.Context, bs *backupv1alpha1.BackupStorage, rootPath string) (backupObjectStore, error) {
+func backupStorageObjectStore(c *controller.Context, bs *backupv1.BackupStorage, rootPath string) (backupObjectStore, error) {
 	s3, _, err := openeverestcompat.BackupStorageS3(c, bs)
 	if err != nil {
 		return backupObjectStore{}, err

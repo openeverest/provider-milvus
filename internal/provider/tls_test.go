@@ -21,7 +21,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition"
@@ -29,16 +29,16 @@ import (
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
 
-func tlsInstanceSpec(t *testing.T, topology string, params *definition.TLSParameters) corev1alpha1.InstanceSpec {
+func tlsInstanceSpec(t *testing.T, topology string, params *definition.TLSParameters) oecorev1.InstanceSpec {
 	t.Helper()
-	spec := corev1alpha1.InstanceSpec{Topology: &corev1alpha1.TopologySpec{Type: topology}}
+	spec := oecorev1.InstanceSpec{Topology: &oecorev1.TopologySpec{Type: topology}}
 	if topology == "cluster" {
-		spec.Components = map[string]corev1alpha1.ComponentSpec{
+		spec.Components = map[string]oecorev1.ComponentSpec{
 			common.ComponentProxy: {}, common.ComponentMixCoord: {}, common.ComponentDataNode: {},
 			common.ComponentQueryNode: {}, common.ComponentStreaming: {},
 		}
 	} else {
-		spec.Components = map[string]corev1alpha1.ComponentSpec{common.ComponentStandalone: {}}
+		spec.Components = map[string]oecorev1.ComponentSpec{common.ComponentStandalone: {}}
 	}
 	if params != nil {
 		raw, err := json.Marshal(definition.Parameters{TLS: params})
@@ -373,7 +373,7 @@ func TestAdditionalNamesMaintenance(t *testing.T) {
 
 	t.Run("an approved change reissues the certificate", func(t *testing.T) {
 		spec := tlsInstanceSpec(t, "standalone", params)
-		spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: token}
+		spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: token}
 		c := newTestContextWithObjects(t, spec, running(&recorded))
 		state, err := syncTLS(c)
 		require.NoError(t, err)

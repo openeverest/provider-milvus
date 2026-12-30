@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
@@ -26,13 +26,13 @@ import (
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
 
-func monitoringInstanceSpec(t *testing.T, prometheus *monitoring.Prometheus) corev1alpha1.InstanceSpec {
+func monitoringInstanceSpec(t *testing.T, prometheus *monitoring.Prometheus) oecorev1.InstanceSpec {
 	t.Helper()
 	raw, err := json.Marshal(topologyMonitoring{Monitoring: &monitoring.Monitoring{Prometheus: prometheus}}) //nolint:staticcheck // Instances still carry it
 	require.NoError(t, err)
-	return corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: &runtime.RawExtension{Raw: raw}},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	return oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: &runtime.RawExtension{Raw: raw}},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentStandalone: {Type: "milvus"},
 		},
 	}
@@ -58,8 +58,8 @@ func milvusWithStatus(mode milvusapi.MilvusMode, status milvusapi.MilvusHealthSt
 }
 
 func TestMonitoringSources(t *testing.T) {
-	endpoint := func(component string) corev1alpha1.MetricsEndpoint {
-		return corev1alpha1.MetricsEndpoint{
+	endpoint := func(component string) oecorev1.MetricsEndpoint {
+		return oecorev1.MetricsEndpoint{
 			Component: component,
 			PodSelector: map[string]string{
 				controller.InstanceLabel:  "test-milvus",
@@ -72,15 +72,15 @@ func TestMonitoringSources(t *testing.T) {
 	}
 	tests := map[string]struct {
 		cr   *milvusapi.Milvus
-		want []corev1alpha1.MetricsEndpoint
+		want []oecorev1.MetricsEndpoint
 	}{
 		"no Milvus CR yet":          {},
 		"creating":                  {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusPending)},
 		"stopped":                   {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusStopped)},
 		"deleting":                  {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusDeleting)},
-		"standalone ready":          {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusHealthy), want: []corev1alpha1.MetricsEndpoint{endpoint("standalone")}},
-		"updating, so not healthy":  {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusUnhealthy), want: []corev1alpha1.MetricsEndpoint{endpoint("standalone")}},
-		"cluster ready, every role": {cr: milvusWithStatus(milvusapi.MilvusModeCluster, milvusapi.StatusHealthy), want: []corev1alpha1.MetricsEndpoint{endpoint("dataNode"), endpoint("mixCoord"), endpoint("proxy"), endpoint("queryNode"), endpoint("streamingNode")}},
+		"standalone ready":          {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusHealthy), want: []oecorev1.MetricsEndpoint{endpoint("standalone")}},
+		"updating, so not healthy":  {cr: milvusWithStatus(milvusapi.MilvusModeStandalone, milvusapi.StatusUnhealthy), want: []oecorev1.MetricsEndpoint{endpoint("standalone")}},
+		"cluster ready, every role": {cr: milvusWithStatus(milvusapi.MilvusModeCluster, milvusapi.StatusHealthy), want: []oecorev1.MetricsEndpoint{endpoint("dataNode"), endpoint("mixCoord"), endpoint("proxy"), endpoint("queryNode"), endpoint("streamingNode")}},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -88,7 +88,7 @@ func TestMonitoringSources(t *testing.T) {
 			if tt.cr != nil {
 				objs = append(objs, tt.cr)
 			}
-			c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{}, objs...)
+			c := newTestContextWithObjects(t, oecorev1.InstanceSpec{}, objs...)
 			sources, err := New().MonitoringSources(c)
 			require.NoError(t, err)
 			require.NotNil(t, sources, "an empty, not nil, result clears the published sources")
@@ -97,7 +97,7 @@ func TestMonitoringSources(t *testing.T) {
 	}
 
 	t.Run("read error keeps the published sources", func(t *testing.T) {
-		instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"}}
+		instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"}}
 		cl := fakeClientBuilder(t).WithInterceptorFuncs(interceptor.Funcs{
 			Get: func(context.Context, client.WithWatch, client.ObjectKey, client.Object, ...client.GetOption) error {
 				return errors.New("apiserver unavailable")
@@ -113,7 +113,7 @@ func TestShippedProviderDeclaresNativeMetrics(t *testing.T) {
 	spec := shippedProviderSpec(t)
 	assert.Equal(t, "milvus", spec.ComponentTypes["milvus"].Kind)
 	require.NotNil(t, spec.Monitoring)
-	assert.Equal(t, corev1alpha1.MetricsSourceNative, spec.Monitoring.ComponentTypes["milvus"].Metrics)
+	assert.Equal(t, oecorev1.MetricsSourceNative, spec.Monitoring.ComponentTypes["milvus"].Metrics)
 	assert.Empty(t, spec.Monitoring.Integrations, "Milvus has no operator-native monitoring integration")
 	for name, component := range spec.Components {
 		assert.Equal(t, "milvus", component.Type, "component %s publishes metrics under the milvus type", name)
@@ -133,7 +133,7 @@ func TestDeleteLegacyPodMonitor(t *testing.T) {
 		mapper.Add(podMonitorGVK, meta.RESTScopeNamespace)
 		return mapper
 	}
-	instance := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"}}
+	instance := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"}}
 
 	t.Run("deleted", func(t *testing.T) {
 		cl := fakeClientBuilder(t).WithRESTMapper(withPodMonitorCRD()).WithObjects(legacy()).Build()

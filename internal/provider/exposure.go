@@ -5,7 +5,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -26,7 +26,7 @@ func exposedComponentName(topologyType string) string {
 
 // applyServiceExposure copies the OpenEverest service exposure settings onto the
 // Milvus service component.
-func applyServiceExposure(sc *milvusapi.ServiceComponent, service *corev1alpha1.Service) {
+func applyServiceExposure(sc *milvusapi.ServiceComponent, service *oecorev1.Service) {
 	if service == nil {
 		return
 	}

@@ -1,6 +1,6 @@
 # Once Milvus is up, the provider publishes its native endpoint for the
 # extension.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: monitoring

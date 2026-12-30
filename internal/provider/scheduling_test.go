@@ -8,9 +8,9 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 	"github.com/openeverest/openeverest/api/v2/contract"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -35,11 +35,11 @@ func TestBuildMilvusSpecSchedulingPolicy(t *testing.T) {
 		WhenUnsatisfiable: corev1.ScheduleAnyway,
 	}}
 
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentQueryNode: {
-				SchedulingPolicy: &commonv1alpha1.SchedulingPolicy{
+				SchedulingPolicy: &commonv1.SchedulingPolicy{
 					SchedulerName:             "custom",
 					NodeSelector:              map[string]string{"disk": "ssd"},
 					Affinity:                  affinity,

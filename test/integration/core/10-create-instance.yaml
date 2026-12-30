@@ -1,5 +1,5 @@
 # Sample standalone Instance for the create-instance step.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

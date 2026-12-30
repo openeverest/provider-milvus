@@ -3,7 +3,7 @@ package provider
 import (
 	"testing"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -29,7 +29,7 @@ func TestGeneratePassword(t *testing.T) {
 }
 
 func TestEnsureCredentialsGeneratesAndPersists(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 
 	creds, err := ensureCredentials(c)
 	require.NoError(t, err)
@@ -44,7 +44,7 @@ func TestEnsureCredentialsGeneratesAndPersists(t *testing.T) {
 }
 
 func TestEnsureCredentialsIsStableAcrossCalls(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{})
+	c := newTestContext(t, oecorev1.InstanceSpec{})
 
 	first, err := ensureCredentials(c)
 	require.NoError(t, err)
@@ -62,7 +62,7 @@ func TestEnsureCredentialsBackfillsAppliedPassword(t *testing.T) {
 			secretKeyPassword: []byte("seeded"),
 		},
 	}
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{}, legacy)
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{}, legacy)
 
 	creds, err := ensureCredentials(c)
 	require.NoError(t, err)
@@ -118,7 +118,7 @@ func bundledStorageSpec(t *testing.T, c *controller.Context) milvusapi.MilvusSpe
 }
 
 func TestApplyStorageCredentials(t *testing.T) {
-	standalone := corev1alpha1.InstanceSpec{Topology: &corev1alpha1.TopologySpec{Type: "standalone"}}
+	standalone := oecorev1.InstanceSpec{Topology: &oecorev1.TopologySpec{Type: "standalone"}}
 
 	t.Run("new instance gets generated credentials", func(t *testing.T) {
 		c := newTestContext(t, standalone)
@@ -216,7 +216,7 @@ func controlledByTestInstance(name string) metav1.ObjectMeta {
 		Name:      name,
 		Namespace: "db",
 		OwnerReferences: []metav1.OwnerReference{{
-			APIVersion: corev1alpha1.GroupVersion.String(),
+			APIVersion: oecorev1.GroupVersion.String(),
 			Kind:       "Instance",
 			Name:       "test-milvus",
 			Controller: ptr.To(true),

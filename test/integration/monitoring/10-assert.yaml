@@ -9,7 +9,7 @@ spec:
     disableMetric: true
 ---
 # Core creates the binding; no extension runs here, so it stays unconfigured.
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringBinding
 metadata:
   labels:
