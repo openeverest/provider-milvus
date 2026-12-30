@@ -19,8 +19,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -119,7 +119,7 @@ func autoscaledComponents(spec milvusapi.MilvusSpec) map[string]bool {
 	return autoscaled
 }
 
-func validateAutoscaling(name string, component corev1alpha1.ComponentSpec, params components.MilvusParameters) error {
+func validateAutoscaling(name string, component oecorev1.ComponentSpec, params components.MilvusParameters) error {
 	autoscaling := params.Autoscaling
 	if autoscaling == nil {
 		return nil
@@ -298,7 +298,7 @@ func (p *Provider) validateReplicaHostsScaleIn(c *controller.Context) error {
 
 // requestedNodes is the fewest pods the spec runs for the component: the
 // groups' total, or the replicas (also the autoscaling minimum).
-func requestedNodes(in *corev1alpha1.Instance, name string) *int32 {
+func requestedNodes(in *oecorev1.Instance, name string) *int32 {
 	component, ok := in.Spec.Components[name]
 	if !ok {
 		return nil

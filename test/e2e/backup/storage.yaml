@@ -45,7 +45,7 @@ spec:
   ports:
     - port: 9000
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata:
   name: backup-s3

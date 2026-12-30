@@ -13,13 +13,13 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
 
-func componentParameters(in *corev1alpha1.Instance, name string) components.MilvusParameters {
+func componentParameters(in *oecorev1.Instance, name string) components.MilvusParameters {
 	var params components.MilvusParameters
 	if err := decodeRaw(in.Spec.Components[name].Parameters, &params); err != nil {
 		return components.MilvusParameters{}
@@ -113,7 +113,7 @@ func withDefaults(raw apiextensionsv1.JSON, target any, applyDefaults func()) mi
 // validateComponentParameters rejects malformed component parameters, which
 // would otherwise be dropped silently and deploy pods without the requested
 // settings.
-func validateComponentParameters(in *corev1alpha1.Instance) field.ErrorList {
+func validateComponentParameters(in *oecorev1.Instance) field.ErrorList {
 	var errs field.ErrorList
 	for _, name := range slices.Sorted(maps.Keys(in.Spec.Components)) {
 		component := in.Spec.Components[name]

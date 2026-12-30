@@ -9,8 +9,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/dependencies"
 	"github.com/openeverest/provider-milvus/definition/topologies/cluster"
@@ -112,7 +112,7 @@ func (p *Provider) validateRunningInstance(c *controller.Context) (field.ErrorLi
 // validateTransition checks, against the previous Instance, the changes a
 // created instance cannot take, so admission refuses them.
 // validateRunningInstance checks the same against the Milvus CR.
-func validateTransition(in, old *corev1alpha1.Instance, providerSpec *corev1alpha1.ProviderSpec) field.ErrorList {
+func validateTransition(in, old *oecorev1.Instance, providerSpec *oecorev1.ProviderSpec) field.ErrorList {
 	if old == nil || !specApplied(old) {
 		return nil
 	}
@@ -152,18 +152,18 @@ func validateTransition(in, old *corev1alpha1.Instance, providerSpec *corev1alph
 // while admission was unavailable, or held by a validation or reference
 // error, never reached Milvus, so reverting it is no transition; the running
 // instance is checked at reconcile time instead.
-func specApplied(in *corev1alpha1.Instance) bool {
+func specApplied(in *oecorev1.Instance) bool {
 	if in.Status.ObservedGeneration == 0 || in.Status.ObservedGeneration < in.Generation {
 		return false
 	}
-	ready := meta.FindStatusCondition(in.Status.Conditions, corev1alpha1.ConditionReady)
+	ready := meta.FindStatusCondition(in.Status.Conditions, oecorev1.ConditionReady)
 	return ready == nil ||
-		(ready.Reason != corev1alpha1.ReasonValidationFailed && ready.Reason != corev1alpha1.ReasonInvalidReference)
+		(ready.Reason != oecorev1.ReasonValidationFailed && ready.Reason != oecorev1.ReasonInvalidReference)
 }
 
 // hasBundledVolumes reports whether the instance runs a bundled dependency
 // with volumes, which its dependencies storageClassName applies to.
-func hasBundledVolumes(in *corev1alpha1.Instance, topologyType string) bool {
+func hasBundledVolumes(in *oecorev1.Instance, topologyType string) bool {
 	if etcd := etcdDependencyParam(in, topologyType); etcd == nil || !etcd.External {
 		return true
 	}
@@ -179,7 +179,7 @@ func hasBundledVolumes(in *corev1alpha1.Instance, topologyType string) bool {
 
 // dependencyStorageClassParam is the StorageClass the instance asks for its
 // bundled dependency volumes.
-func dependencyStorageClassParam(in *corev1alpha1.Instance, topologyType string) string {
+func dependencyStorageClassParam(in *oecorev1.Instance, topologyType string) string {
 	if topologyType == "cluster" {
 		return clusterDependencyParams(in).StorageClassName
 	}
@@ -192,7 +192,7 @@ func dependencyStorageClassParam(in *corev1alpha1.Instance, topologyType string)
 
 // dataLocationTransition rejects moving the objects or the metadata of a
 // created instance: Milvus would start empty and orphan what it wrote before.
-func dataLocationTransition(old, in *corev1alpha1.Instance, topologyType string) field.ErrorList {
+func dataLocationTransition(old, in *oecorev1.Instance, topologyType string) field.ErrorList {
 	var errs field.ErrorList
 	before, after := storageDependencyParam(old, topologyType), storageDependencyParam(in, topologyType)
 	beforeMode, afterMode := objectStoreMode(before), objectStoreMode(after)
@@ -247,7 +247,7 @@ func defaulted(value, def string) string {
 
 // validateSpec checks the rules about the Instance alone, each error on the
 // field it is about.
-func validateSpec(in *corev1alpha1.Instance) field.ErrorList {
+func validateSpec(in *oecorev1.Instance) field.ErrorList {
 	topologyType := instanceTopology(in)
 	if topologyType != "standalone" && topologyType != "cluster" {
 		return field.ErrorList{invalid(topologyTypePath,
@@ -272,7 +272,7 @@ func validateSpec(in *corev1alpha1.Instance) field.ErrorList {
 
 // validateMixCoordStandby rejects several MixCoord replicas when the user's
 // configuration disables active-standby: they would all try to be active.
-func validateMixCoordStandby(in *corev1alpha1.Instance) error {
+func validateMixCoordStandby(in *oecorev1.Instance) error {
 	replicas := in.Spec.Components[common.ComponentMixCoord].Replicas
 	if replicas == nil || *replicas <= 1 {
 		return nil
@@ -301,28 +301,28 @@ func validateTopologyUnchanged(existing *milvusapi.Milvus, topologyType string) 
 
 // validateServiceExposure rejects unsupported service types on the component
 // that owns the client-facing service (standalone or proxy).
-func validateServiceExposure(components map[string]corev1alpha1.ComponentSpec, topologyType string) error {
+func validateServiceExposure(components map[string]oecorev1.ComponentSpec, topologyType string) error {
 	name := exposedComponentName(topologyType)
 	component := components[name]
 	if component.Service == nil {
 		return nil
 	}
-	switch component.Service.ServiceType {
+	switch component.Service.Type {
 	case "",
 		corev1.ServiceTypeClusterIP,
 		corev1.ServiceTypeLoadBalancer,
 		corev1.ServiceTypeNodePort:
 		return nil
 	default:
-		return fieldErrorf(componentsPath.Key(name).Child("service", "serviceType"),
-			"component %q service.serviceType must be one of ClusterIP, LoadBalancer or NodePort", name)
+		return fieldErrorf(componentsPath.Key(name).Child("service", "type"),
+			"component %q service.type must be one of ClusterIP, LoadBalancer or NodePort", name)
 	}
 }
 
 // validateComponentsForTopology rejects components that do not belong to the
 // topology and validates replicas, resource sizing, and request/limit balance
 // for every allowed component that is present.
-func validateComponentsForTopology(components map[string]corev1alpha1.ComponentSpec, topologyType string) error {
+func validateComponentsForTopology(components map[string]oecorev1.ComponentSpec, topologyType string) error {
 	allowed := allowedComponentsForTopology(topologyType)
 	allowedSet := make(map[string]struct{}, len(allowed))
 	for _, name := range allowed {
@@ -357,7 +357,7 @@ func validateComponentsForTopology(components map[string]corev1alpha1.ComponentS
 
 // validateComponentResources enforces minimum CPU/RAM and request/limit balance
 // when resources are specified. Unset resources fall back to operator defaults.
-func validateComponentResources(name string, component corev1alpha1.ComponentSpec) error {
+func validateComponentResources(name string, component oecorev1.ComponentSpec) error {
 	if component.Resources == nil {
 		return nil
 	}
@@ -396,7 +396,7 @@ func validateRequestNotAboveLimit(name string, resourceName corev1.ResourceName,
 
 // validateTopologyRules enforces topology-specific composition rules, such as
 // requiring at least one replica for every coordinator in cluster mode.
-func validateTopologyRules(components map[string]corev1alpha1.ComponentSpec, topologyType string) error {
+func validateTopologyRules(components map[string]oecorev1.ComponentSpec, topologyType string) error {
 	if topologyType != "cluster" {
 		// Standalone embeds the coordinators; a second pod would compete with it.
 		if replicas := components[common.ComponentStandalone].Replicas; replicas != nil && *replicas > 1 {
@@ -420,7 +420,7 @@ func validateTopologyRules(components map[string]corev1alpha1.ComponentSpec, top
 // validateStorageNotDecreased guards against shrinking the bundled object
 // storage: it compares the requested size against the size applied to the
 // Milvus CR, as storage may only grow or stay the same.
-func validateStorageNotDecreased(existing *milvusapi.Milvus, in *corev1alpha1.Instance, topologyType string) error {
+func validateStorageNotDecreased(existing *milvusapi.Milvus, in *oecorev1.Instance, topologyType string) error {
 	requested, err := resource.ParseQuantity(requestedStorageSize(in, topologyType))
 	if err != nil {
 		return nil
@@ -439,7 +439,7 @@ func validateStorageNotDecreased(existing *milvusapi.Milvus, in *corev1alpha1.In
 // requestedStorageSize returns the object-storage PVC size the spec would apply,
 // mirroring buildStorage: the explicit storage dependency persistence size, or
 // the default. External storage has no bundled PVC.
-func requestedStorageSize(in *corev1alpha1.Instance, topologyType string) string {
+func requestedStorageSize(in *oecorev1.Instance, topologyType string) string {
 	storageParam := storageDependencyParam(in, topologyType)
 	if storageParam != nil && storageParam.External {
 		return ""
@@ -452,7 +452,7 @@ func requestedStorageSize(in *corev1alpha1.Instance, topologyType string) string
 
 // storageDependencyParam decodes the storage dependency parameter for the
 // topology, returning nil when unset.
-func storageDependencyParam(in *corev1alpha1.Instance, topologyType string) *dependencies.Storage {
+func storageDependencyParam(in *oecorev1.Instance, topologyType string) *dependencies.Storage {
 	if topologyType == "cluster" {
 		var params cluster.ClusterTopologyParameters
 		if tryDecodeTopologyParameters(in, &params) && params.Dependencies != nil {
@@ -469,7 +469,7 @@ func storageDependencyParam(in *corev1alpha1.Instance, topologyType string) *dep
 
 // etcdDependencyParam decodes the etcd dependency parameter for the topology,
 // returning nil when unset.
-func etcdDependencyParam(in *corev1alpha1.Instance, topologyType string) *dependencies.Etcd {
+func etcdDependencyParam(in *oecorev1.Instance, topologyType string) *dependencies.Etcd {
 	if topologyType == "cluster" {
 		return clusterDependencyParams(in).Etcd
 	}
@@ -581,7 +581,7 @@ func currentStorageSize(m *milvusapi.Milvus) string {
 
 // validateDependencies validates the bundled/external dependency configuration
 // carried in the topology parameters.
-func validateDependencies(in *corev1alpha1.Instance, topologyType string) error {
+func validateDependencies(in *oecorev1.Instance, topologyType string) error {
 	var etcd *dependencies.Etcd
 	var pulsar *dependencies.Pulsar
 	var storage *dependencies.Storage
@@ -627,7 +627,7 @@ func validateDependencies(in *corev1alpha1.Instance, topologyType string) error 
 
 // validateMessageStreamUnchanged rejects switching an existing instance's
 // write-ahead log, which would lose it.
-func validateMessageStreamUnchanged(existing *milvusapi.Milvus, in *corev1alpha1.Instance) error {
+func validateMessageStreamUnchanged(existing *milvusapi.Milvus, in *oecorev1.Instance) error {
 	requested := clusterDependencyParams(in).MessageStreamType
 	if requested == "" {
 		return nil
@@ -641,7 +641,7 @@ func validateMessageStreamUnchanged(existing *milvusapi.Milvus, in *corev1alpha1
 
 // validatePulsarInUse checks the Pulsar settings of an instance created
 // before the stream was selectable, which runs Pulsar without naming it.
-func validatePulsarInUse(existing *milvusapi.Milvus, in *corev1alpha1.Instance) error {
+func validatePulsarInUse(existing *milvusapi.Milvus, in *oecorev1.Instance) error {
 	deps := clusterDependencyParams(in)
 	if deps.MessageStreamType != "" || appliedMessageStreamType(existing) != dependencies.MessageStreamPulsar {
 		return nil
@@ -652,7 +652,7 @@ func validatePulsarInUse(existing *milvusapi.Milvus, in *corev1alpha1.Instance) 
 // decodeTopologyParametersIfPresent decodes the instance's topology parameters
 // when they are set, surfacing malformed input as an error instead of silently
 // falling back to defaults (which would deploy a spec that ignores the request).
-func decodeTopologyParametersIfPresent(in *corev1alpha1.Instance, target any) error {
+func decodeTopologyParametersIfPresent(in *oecorev1.Instance, target any) error {
 	if err := decodeRaw(in.GetTopologyParameters(), target); err != nil {
 		return invalid(topologyParametersPath, fmt.Sprintf("invalid topology parameters: %v", err))
 	}

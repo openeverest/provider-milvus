@@ -25,8 +25,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -103,7 +103,7 @@ type tlsState struct {
 	hash string
 }
 
-func tlsParameters(in *corev1alpha1.Instance) *definition.TLSParameters {
+func tlsParameters(in *oecorev1.Instance) *definition.TLSParameters {
 	var params definition.Parameters
 	if in.Spec.Parameters == nil || decodeRaw(in.Spec.Parameters, &params) != nil {
 		return nil
@@ -135,7 +135,7 @@ func instanceTLS(c *controller.Context) tlsSpec {
 }
 
 // validateTLS checks the TLS parameters.
-func validateTLS(in *corev1alpha1.Instance) error {
+func validateTLS(in *oecorev1.Instance) error {
 	params := tlsParameters(in)
 	if params == nil {
 		return nil

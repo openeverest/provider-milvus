@@ -206,12 +206,13 @@ load-openeverest-controller-image: ## Import the OpenEverest controller image in
 .PHONY: install-crds
 install-crds: ## Install the OpenEverest CRDs and the s3 BackupStorageClass, by default of the core version go.mod pins (the Milvus operator chart installs its own).
 	@dir="$(OPENEVEREST_CRD_DIR)"; \
-	go mod download github.com/openeverest/openeverest/v2 && \
-	core="$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config"; \
-	if [ -z "$$dir" ]; then dir="$$core/crd/bases"; fi; \
-	kubectl apply --server-side --force-conflicts -f "$$dir" && \
+	go mod download github.com/openeverest/openeverest/api/v2 github.com/openeverest/openeverest/backupstorageclasses/v2 && \
+	api="$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/api/v2)"; \
+	classes="$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/backupstorageclasses/v2)"; \
+	if [ -z "$$dir" ]; then dir="$$api/crds"; fi; \
+	kubectl apply --server-side --force-conflicts $$(printf -- '-f %s ' "$$dir"/*.openeverest.io_*.yaml) && \
 	kubectl wait --for condition=established --timeout=30s crd/backupstorageclasses.backup.openeverest.io && \
-	kubectl apply --server-side --force-conflicts -f "$$core/backupstorageclasses/s3.yaml"
+	kubectl apply --server-side --force-conflicts -f "$$classes/s3/class.yaml"
 
 .PHONY: deploy-provider-ci
 deploy-provider-ci: helm-deps ## Deploy the provider via Helm for CI (IMG must already be imported into k3d).

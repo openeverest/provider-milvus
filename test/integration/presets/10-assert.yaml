@@ -1,6 +1,6 @@
 # The Instance created from the standalone preset carries its spec, and the
 # provider renders it onto the Milvus CR.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: from-preset

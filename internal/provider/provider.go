@@ -14,9 +14,9 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/yaml"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 	"github.com/openeverest/provider-milvus/definition/backupclasses"
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -54,10 +54,10 @@ func New() *Provider {
 				controller.WatchExternal(&corev1.Secret{},
 					handler.EnqueueRequestsFromMapFunc(enqueueTLSSecretInstances), tlsSecretChanged()),
 				// Standalone Restores are not owned by the Instance they target.
-				controller.WatchExternal(&backupv1alpha1.Restore{},
+				controller.WatchExternal(&backupv1.Restore{},
 					handler.EnqueueRequestsFromMapFunc(enqueueRestoreInstance)),
 				// A finished scheduled run is what retention acts on.
-				controller.WatchExternal(&backupv1alpha1.Backup{},
+				controller.WatchExternal(&backupv1.Backup{},
 					handler.EnqueueRequestsFromMapFunc(enqueueScheduledBackupInstance)),
 				controller.WatchExternal(&appsv1.StatefulSet{},
 					handler.EnqueueRequestsFromMapFunc(enqueueDependencyInstance)),
@@ -88,7 +88,7 @@ func makeComponentReplica(replicas int32) *int32 {
 	return ptr.To(replicas)
 }
 
-func componentReplicasOrDefault(components map[string]corev1alpha1.ComponentSpec, name string, defaultReplicas int32) *int32 {
+func componentReplicasOrDefault(components map[string]oecorev1.ComponentSpec, name string, defaultReplicas int32) *int32 {
 	component := components[name]
 	if component.Replicas != nil {
 		return component.Replicas
@@ -96,7 +96,7 @@ func componentReplicasOrDefault(components map[string]corev1alpha1.ComponentSpec
 	return makeComponentReplica(defaultReplicas)
 }
 
-func componentResourcesOrNil(components map[string]corev1alpha1.ComponentSpec, name string) *corev1.ResourceRequirements {
+func componentResourcesOrNil(components map[string]oecorev1.ComponentSpec, name string) *corev1.ResourceRequirements {
 	component := components[name]
 	if component.Resources == nil || (len(component.Resources.Limits) == 0 && len(component.Resources.Requests) == 0) {
 		return nil
@@ -140,9 +140,9 @@ type milvusImage struct {
 // version (pinned, or taken from the version bundle), then the instance-wide
 // fallback.
 type componentImageResolver struct {
-	providerSpec *corev1alpha1.ProviderSpec
-	bundle       *corev1alpha1.VersionBundle
-	components   map[string]corev1alpha1.ComponentSpec
+	providerSpec *oecorev1.ProviderSpec
+	bundle       *oecorev1.VersionBundle
+	components   map[string]oecorev1.ComponentSpec
 	fallback     milvusImage
 }
 
@@ -173,7 +173,7 @@ func operatorVersion(version string) string {
 // parameters and deep-merges it into a single Values map. Milvus uses one shared
 // engine config (spec.config), so configuration provided on any component is
 // merged; components are processed in sorted name order for deterministic output.
-func milvusEngineConfig(in *corev1alpha1.Instance) (milvusapi.Values, error) {
+func milvusEngineConfig(in *oecorev1.Instance) (milvusapi.Values, error) {
 	instanceComponents := in.Spec.Components
 	names := make([]string, 0, len(instanceComponents))
 	for name := range instanceComponents {
@@ -255,7 +255,7 @@ func BuildMilvusSpec(c *controller.Context) (milvusapi.MilvusSpec, error) {
 	}
 
 	resolvedVersion := controller.EffectiveVersionBundleName(providerSpec, instance)
-	var bundle *corev1alpha1.VersionBundle
+	var bundle *oecorev1.VersionBundle
 	if resolvedVersion != "" {
 		bundle, _ = controller.ResolveVersionBundle(providerSpec, resolvedVersion)
 	}

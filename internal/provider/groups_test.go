@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -25,9 +25,9 @@ func groupParams(t *testing.T, groups ...components.DeploymentGroup) *runtime.Ra
 
 func TestBuildMilvusSpecDeploymentGroups(t *testing.T) {
 	gpuTaint := []corev1.Toleration{{Key: "nvidia.com/gpu", Operator: corev1.TolerationOpExists}}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentQueryNode: {Parameters: groupParams(t,
 				components.DeploymentGroup{
 					Name: "l40s", Replicas: 4,
@@ -113,9 +113,9 @@ func TestValidateDeploymentGroups(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			c := newTestContext(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{
 					tt.component: {Replicas: tt.replicas, Parameters: groupParams(t, tt.groups...)},
 				},
 			})

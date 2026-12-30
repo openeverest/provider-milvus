@@ -168,7 +168,7 @@ kubectl get providers.core.openeverest.io milvus
 Create an instance:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: milvus-standalone
@@ -250,7 +250,7 @@ spec:
     standalone:
       type: milvus
       service:
-        serviceType: LoadBalancer   # or NodePort
+        type: LoadBalancer   # or NodePort
 ```
 
 - **ClusterIP** (default) — reachable only inside the cluster.
@@ -502,7 +502,7 @@ the Instance. The extension creates the scrape objects (for Prometheus, a
 `status.monitoring.destinations`:
 
 ```yaml
-apiVersion: monitoring.openeverest.io/v1alpha1
+apiVersion: monitoring.openeverest.io/v1
 kind: MonitoringDestination
 metadata:
   name: prometheus
@@ -516,7 +516,7 @@ spec:
     podMonitorLabels:
       release: kube-prometheus-stack
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-milvus
@@ -602,7 +602,7 @@ definitions into the BackupStorage's bucket under the instance's backup path,
 restores rebuild the indexes.
 
 ```yaml
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Backup
 metadata:
   name: before-reindex
@@ -618,7 +618,7 @@ spec:
   parameters:
     collections: "default.docs"   # optional; empty backs up every collection
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: Restore
 metadata:
   name: undo-reindex
@@ -670,7 +670,7 @@ spec:
             enabled: true
             cron: "0 3 * * *"       # standard 5-field cron, in UTC
             retention:
-              type: count          # or type: time with duration: 7d / 2w / 1m
+              type: Count          # or type: Time with duration: 7d / 2w / 1m
               count: 7
             parameters:
               collections: "default.*"

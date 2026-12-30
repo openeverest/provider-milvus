@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -24,17 +24,17 @@ func probeParams(t *testing.T, probes *components.Probes) *runtime.RawExtension 
 
 func TestBuildMilvusSpecProbes(t *testing.T) {
 	t.Run("untuned components keep the operator's probes", func(t *testing.T) {
-		spec, err := BuildMilvusSpec(newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
+		spec, err := BuildMilvusSpec(newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
 		}))
 		require.NoError(t, err)
 		assert.Nil(t, spec.Com.QueryNode.Probes)
 	})
 
 	t.Run("a tuned probe keeps the operator's check and every other default", func(t *testing.T) {
-		spec, err := BuildMilvusSpec(newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		spec, err := BuildMilvusSpec(newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentQueryNode: {Parameters: probeParams(t, &components.Probes{
 					Startup: &components.ProbeTuning{FailureThreshold: ptr.To(int32(60))},
 				})},
@@ -53,9 +53,9 @@ func TestBuildMilvusSpecProbes(t *testing.T) {
 	})
 
 	t.Run("an empty probes block changes nothing", func(t *testing.T) {
-		spec, err := BuildMilvusSpec(newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		spec, err := BuildMilvusSpec(newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentStandalone: {Parameters: probeParams(t, &components.Probes{})},
 			},
 		}))
@@ -86,9 +86,9 @@ func TestValidateProbes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			c := newTestContext(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentQueryNode: {Parameters: probeParams(t, tt.probes)},
 				},
 			})

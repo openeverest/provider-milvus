@@ -10,8 +10,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
 )
@@ -70,13 +70,13 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		return controller.Status{}, err
 	}
 	if restoring {
-		status = status.WithOperation(corev1alpha1.ConditionRestoring, reasonRestoringBackup, "a restore is running")
+		status = status.WithOperation(oecorev1.ConditionRestoring, reasonRestoringBackup, "a restore is running")
 		status.Message = cmp.Or(status.Message, "a restore is running")
 	}
 
 	if status.Message != "" {
 		if reason, message, upgrading := upgrade(cr); upgrading {
-			status = status.WithOperation(corev1alpha1.ConditionUpgrading, reason, message)
+			status = status.WithOperation(oecorev1.ConditionUpgrading, reason, message)
 		}
 	}
 

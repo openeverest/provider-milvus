@@ -11,8 +11,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/intstr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/monitoring"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -35,8 +35,8 @@ var _ controller.MonitoringSourcesProvider = (*Provider)(nil)
 // roll its pods; a stopped or deleted instance publishes none. Monitoring
 // extensions, or the user's own scraper, read them from
 // Instance.status.monitoring.sources.metrics.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
-	sources := &corev1alpha1.MonitoringSources{}
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
+	sources := &oecorev1.MonitoringSources{}
 	cr := &milvusapi.Milvus{}
 	if err := c.Get(cr, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -51,7 +51,7 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 	}
 	components := milvusComponentSpecs(cr.Spec.Com)
 	for _, name := range slices.Sorted(maps.Keys(components)) {
-		sources.Metrics = append(sources.Metrics, corev1alpha1.MetricsEndpoint{
+		sources.Metrics = append(sources.Metrics, oecorev1.MetricsEndpoint{
 			Component: name,
 			PodSelector: map[string]string{
 				controller.InstanceLabel:  c.Name(),
@@ -101,7 +101,7 @@ var legacyPrometheusPath = topologyParametersPath.Child("monitoring", "prometheu
 // monitoringWarnings tells the user that the deprecated Prometheus parameter
 // no longer does anything. It stays in the schema so Instances that set it
 // remain valid.
-func monitoringWarnings(in *corev1alpha1.Instance) []string {
+func monitoringWarnings(in *oecorev1.Instance) []string {
 	var params topologyMonitoring
 	if !tryDecodeTopologyParameters(in, &params) || params.Monitoring == nil ||
 		params.Monitoring.Prometheus == nil || !params.Monitoring.Prometheus.Enabled { //nolint:staticcheck // warns about the deprecated parameter

@@ -12,8 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -87,9 +87,9 @@ func (f *fakeRootPasswordAPI) Authenticate(_ context.Context, _ milvusEndpoint, 
 // a fake API that accepts the seeded password.
 func rotationFixture(t *testing.T) (*Provider, *controller.Context, *fakeRootPasswordAPI, string) {
 	t.Helper()
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology:   &corev1alpha1.TopologySpec{Type: "standalone"},
-		Components: map[string]corev1alpha1.ComponentSpec{common.ComponentStandalone: {}},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology:   &oecorev1.TopologySpec{Type: "standalone"},
+		Components: map[string]oecorev1.ComponentSpec{common.ComponentStandalone: {}},
 	})
 	p := New()
 	require.NoError(t, p.Sync(c))

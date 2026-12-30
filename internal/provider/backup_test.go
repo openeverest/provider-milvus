@@ -11,16 +11,17 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/backupstorageclasses"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/backupstorageclasses/v2"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	milvusbackup "github.com/openeverest/provider-milvus/definition/backupclasses/milvus-backup"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -33,22 +34,28 @@ func fakeClientBuilder(t *testing.T) *fake.ClientBuilder {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	for _, add := range []func(*runtime.Scheme) error{
-		corev1alpha1.AddToScheme, corev1.AddToScheme, batchv1.AddToScheme, appsv1.AddToScheme,
-		backupv1alpha1.AddToScheme, milvusapi.AddToScheme,
+		oecorev1.AddToScheme, corev1.AddToScheme, batchv1.AddToScheme, appsv1.AddToScheme,
+		backupv1.AddToScheme, milvusapi.AddToScheme,
 	} {
 		require.NoError(t, add(scheme))
 	}
+	// Apply reads an object's metadata before it applies the object. For a
+	// kind the scheme does not know, the fake client then drops every field
+	// but the metadata from the applied object, so the cert-manager
+	// Certificate the provider applies unstructured is registered as such.
+	scheme.AddKnownTypeWithName(certificateGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(certificateGVK.GroupVersion().WithKind(certificateGVK.Kind+"List"), &unstructured.UnstructuredList{})
 	return fake.NewClientBuilder().WithScheme(scheme).
 		WithStatusSubresource(&batchv1.Job{}).
-		WithIndex(&backupv1alpha1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
-			restore, ok := obj.(*backupv1alpha1.Restore)
+		WithIndex(&backupv1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
+			restore, ok := obj.(*backupv1.Restore)
 			if !ok {
 				return nil
 			}
 			return []string{restore.Spec.InstanceRef.Name}
 		}).
-		WithIndex(&backupv1alpha1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
-			backup, ok := obj.(*backupv1alpha1.Backup)
+		WithIndex(&backupv1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
+			backup, ok := obj.(*backupv1.Backup)
 			if !ok || backup.Spec.Origin.InstanceRef == nil {
 				return nil
 			}
@@ -84,21 +91,21 @@ func backupFixtures(version string) []client.Object {
 			ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 			Data:       map[string]string{milvusConfigKey: bundledUserYAML},
 		},
-		&backupv1alpha1.BackupStorage{
+		&backupv1.BackupStorage{
 			ObjectMeta: metav1.ObjectMeta{Name: "s3", Namespace: "db"},
-			Spec: backupv1alpha1.BackupStorageSpec{
-				BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: "s3"},
-				Location:              backupv1alpha1.BackupStorageLocation{ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "backups"}},
+			Spec: backupv1.BackupStorageSpec{
+				BackupStorageClassRef: commonv1.ObjectRef{Name: "s3"},
+				Location:              backupv1.BackupStorageLocation{ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "backups"}},
 				Parameters:            &runtime.RawExtension{Raw: []byte(`{"region":"us-east-1","endpointURL":"http://minio.storage.svc:9000"}`)},
-				Authentication: commonv1alpha1.Authentication{
+				Authentication: commonv1.Authentication{
 					Mode:                 "AccessKey",
-					CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "s3-creds"},
+					CredentialsSecretRef: &commonv1.SecretRef{Name: "s3-creds"},
 				},
 			},
-			Status: backupv1alpha1.BackupStorageStatus{Conditions: []metav1.Condition{{
-				Type:   backupv1alpha1.BackupStorageConditionAccepted,
+			Status: backupv1.BackupStorageStatus{Conditions: []metav1.Condition{{
+				Type:   backupv1.BackupStorageConditionAccepted,
 				Status: metav1.ConditionTrue,
-				Reason: backupv1alpha1.ReasonAccepted,
+				Reason: backupv1.ReasonAccepted,
 			}}},
 		},
 		&corev1.Secret{
@@ -113,24 +120,24 @@ func backupFixtures(version string) []client.Object {
 
 func newBackupContext(t *testing.T, objs ...client.Object) *controller.Context {
 	t.Helper()
-	instance := &corev1alpha1.Instance{
+	instance := &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db", UID: "milvus-uid"},
-		Spec:       corev1alpha1.InstanceSpec{ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName}},
+		Spec:       oecorev1.InstanceSpec{ProviderRef: commonv1.ObjectRef{Name: common.ProviderName}},
 	}
 	all := append([]client.Object{instance}, objs...)
 	return controller.NewContext(context.Background(), fakeClientBuilder(t).WithObjects(all...).Build(), instance, common.ProviderName)
 }
 
-func newBackup(name string, params *milvusbackup.MilvusBackupParameters) *backupv1alpha1.Backup {
-	backup := &backupv1alpha1.Backup{
+func newBackup(name string, params *milvusbackup.MilvusBackupParameters) *backupv1.Backup {
+	backup := &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "db", UID: "backup-uid"},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: "test-milvus"},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: "test-milvus"},
 			},
-			ClassRef:   commonv1alpha1.ObjectRef{Name: "milvus-backup"},
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+			ClassRef:   commonv1.ObjectRef{Name: "milvus-backup"},
+			StorageRef: commonv1.ObjectRef{Name: "s3"},
 		},
 	}
 	if params != nil {
@@ -198,22 +205,22 @@ minio:
 }
 
 func TestBackupStorageObjectStore(t *testing.T) {
-	storage := func(endpoint, implementation string, tls *commonv1alpha1.TLSConfig) *backupv1alpha1.BackupStorage {
+	storage := func(endpoint, implementation string, tls *commonv1.TLSConfig) *backupv1.BackupStorage {
 		params := map[string]string{"region": "r", "endpointURL": endpoint}
 		if implementation != "" {
 			params["implementation"] = implementation
 		}
 		raw, err := json.Marshal(params)
 		require.NoError(t, err)
-		return &backupv1alpha1.BackupStorage{
+		return &backupv1.BackupStorage{
 			ObjectMeta: metav1.ObjectMeta{Name: "s3", Namespace: "db"},
-			Spec: backupv1alpha1.BackupStorageSpec{
-				BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: "s3"},
-				Location:              backupv1alpha1.BackupStorageLocation{ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "bkt", Prefix: "team"}},
+			Spec: backupv1.BackupStorageSpec{
+				BackupStorageClassRef: commonv1.ObjectRef{Name: "s3"},
+				Location:              backupv1.BackupStorageLocation{ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "bkt", Prefix: "team"}},
 				Parameters:            &runtime.RawExtension{Raw: raw},
-				Authentication: commonv1alpha1.Authentication{
+				Authentication: commonv1.Authentication{
 					Mode:                 "AccessKey",
-					CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: "s3-creds"},
+					CredentialsSecretRef: &commonv1.SecretRef{Name: "s3-creds"},
 				},
 				TLS: tls,
 			},
@@ -235,10 +242,10 @@ func TestBackupStorageObjectStore(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "minio", store.Provider, "S3-compatible gateways use the generic client")
 
-	_, err = backupStorageObjectStore(c, storage("https://minio.example.com", "minio", &commonv1alpha1.TLSConfig{InsecureSkipVerify: true}), "root")
+	_, err = backupStorageObjectStore(c, storage("https://minio.example.com", "minio", &commonv1.TLSConfig{InsecureSkipVerify: true}), "root")
 	require.ErrorIs(t, err, controller.ErrTLSOptionUnsupported)
 
-	ca := &commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "ca", Key: "ca.crt"}}}
+	ca := &commonv1.TLSConfig{CA: &commonv1.CABundleSource{SecretKeyRef: &commonv1.SecretKeyRef{Name: "ca", Key: "ca.crt"}}}
 	_, err = backupStorageObjectStore(c, storage("https://minio.example.com", "minio", ca), "root")
 	require.ErrorIs(t, err, controller.ErrTLSOptionUnsupported)
 
@@ -261,10 +268,10 @@ func TestBackupNames(t *testing.T) {
 
 func TestResolveBackupLocation(t *testing.T) {
 	objs := backupFixtures("2.6.15")
-	storage, ok := objs[2].(*backupv1alpha1.BackupStorage)
+	storage, ok := objs[2].(*backupv1.BackupStorage)
 	require.True(t, ok)
 	storage.Spec.Location.ObjectStore.Prefix = "team"
-	other := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "db", UID: "other-uid"}}
+	other := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "db", UID: "other-uid"}}
 	c := newBackupContext(t, append(objs, other)...)
 
 	location, err := resolveBackupLocation(c, newBackup("daily-1", nil))
@@ -280,9 +287,9 @@ func TestResolveBackupLocation(t *testing.T) {
 	require.ErrorContains(t, err, `its origin Instance "gone" no longer exists`)
 
 	external := newBackup("imported", nil)
-	external.Spec.Origin = backupv1alpha1.BackupOrigin{
-		Type:     backupv1alpha1.BackupOriginTypeExternal,
-		External: &backupv1alpha1.BackupOriginExternal{Path: "/old/prefix/backup_7/"},
+	external.Spec.Origin = backupv1.BackupOrigin{
+		Type:     backupv1.BackupOriginTypeExternal,
+		External: &backupv1.BackupOriginExternal{Path: "/old/prefix/backup_7/"},
 	}
 	location, err = resolveBackupLocation(c, external)
 	require.NoError(t, err)
@@ -297,7 +304,7 @@ func TestSyncBackup(t *testing.T) {
 
 		status, err := New().SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStatePending, status.State)
+		assert.Equal(t, backupv1.BackupStatePending, status.State)
 		assert.Equal(t, "daily-1-mb", status.OperatorBackupRef.Name)
 
 		job := getJob(t, c, "daily-1-mb")
@@ -330,7 +337,7 @@ func TestSyncBackup(t *testing.T) {
 		setJobCondition(t, c, job, batchv1.JobComplete)
 		status, err := p.SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
+		assert.Equal(t, backupv1.BackupStateSucceeded, status.State)
 	})
 
 	t.Run("reports the tail of milvus-backup's output on failure", func(t *testing.T) {
@@ -349,7 +356,7 @@ func TestSyncBackup(t *testing.T) {
 
 		status, err := p.SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateFailed, status.State)
+		assert.Equal(t, backupv1.BackupStateFailed, status.State)
 		assert.Equal(t, "line 2\nline 3\nbucket does not exist", status.Message)
 	})
 
@@ -367,7 +374,7 @@ func TestSyncBackup(t *testing.T) {
 
 		status, err := New().SyncBackup(c, newBackup("daily-1", nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStatePending, status.State)
+		assert.Equal(t, backupv1.BackupStatePending, status.State)
 		assert.Equal(t, "waiting for Milvus to be healthy", status.Message)
 	})
 
@@ -379,7 +386,7 @@ func TestSyncBackup(t *testing.T) {
 
 		status, err := p.SyncBackup(c, newBackup("second", nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStatePending, status.State)
+		assert.Equal(t, backupv1.BackupStatePending, status.State)
 		assert.Equal(t, "waiting for first-mb to finish", status.Message)
 
 		setJobCondition(t, c, getJob(t, c, "first-mb"), batchv1.JobComplete)
@@ -389,14 +396,14 @@ func TestSyncBackup(t *testing.T) {
 	})
 }
 
-func newRestore(params *milvusbackup.MilvusRestoreParameters) *backupv1alpha1.Restore {
-	restore := &backupv1alpha1.Restore{
+func newRestore(params *milvusbackup.MilvusRestoreParameters) *backupv1.Restore {
+	restore := &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "restore-1", Namespace: "db", UID: "restore-uid"},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: "test-milvus"},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "daily-1"}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: "test-milvus"},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "daily-1"}},
 			},
 		},
 	}
@@ -407,21 +414,21 @@ func newRestore(params *milvusbackup.MilvusRestoreParameters) *backupv1alpha1.Re
 	return restore
 }
 
-func succeededBackup(name, origin string) *backupv1alpha1.Backup {
+func succeededBackup(name, origin string) *backupv1.Backup {
 	backup := newBackup(name, nil)
 	backup.Spec.Origin.InstanceRef.Name = origin
-	backup.Status.State = backupv1alpha1.BackupStateSucceeded
+	backup.Status.State = backupv1.BackupStateSucceeded
 	return backup
 }
 
 func TestSyncRestore(t *testing.T) {
 	t.Run("replaces collections from another instance's backup and rebuilds indexes", func(t *testing.T) {
-		other := &corev1alpha1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "db", UID: "other-uid"}}
+		other := &oecorev1.Instance{ObjectMeta: metav1.ObjectMeta{Name: "other", Namespace: "db", UID: "other-uid"}}
 		c := newBackupContext(t, append(backupFixtures("2.6.15"), other, succeededBackup("daily-1", "other"))...)
 
 		status, err := New().SyncRestore(c, newRestore(nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, status.State)
+		assert.Equal(t, backupv1.RestoreStatePending, status.State)
 
 		job := getJob(t, c, "restore-1-mr")
 		assert.Equal(t, []string{"restore", "-n", "daily_1", "--rebuild_index", "--drop_exist_collection", "--config", "/etc/milvus-backup/backup.yaml"},
@@ -437,7 +444,7 @@ func TestSyncRestore(t *testing.T) {
 
 		status, err := New().SyncRestore(c, newRestore(nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, status.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, status.State)
 		assert.Contains(t, status.Message, `its origin Instance "gone" no longer exists`)
 	})
 
@@ -457,18 +464,18 @@ func TestSyncRestore(t *testing.T) {
 
 		status, err := New().SyncRestore(c, newRestore(nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, status.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, status.State)
 		assert.Equal(t, "restoring needs Milvus 2.6.12 or newer; this instance runs 2.6.11", status.Message)
 	})
 
 	t.Run("waits for the source Backup", func(t *testing.T) {
 		running := succeededBackup("daily-1", "test-milvus")
-		running.Status.State = backupv1alpha1.BackupStateRunning
+		running.Status.State = backupv1.BackupStateRunning
 		c := newBackupContext(t, append(backupFixtures("2.6.15"), running)...)
 
 		status, err := New().SyncRestore(c, newRestore(nil))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, status.State)
+		assert.Equal(t, backupv1.RestoreStatePending, status.State)
 	})
 
 	t.Run("rejects an unsafe collection suffix", func(t *testing.T) {
@@ -476,19 +483,19 @@ func TestSyncRestore(t *testing.T) {
 
 		status, err := New().SyncRestore(c, newRestore(&milvusbackup.MilvusRestoreParameters{CollectionSuffix: "a; rm"}))
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, status.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, status.State)
 	})
 }
 
 func TestCleanupBackup(t *testing.T) {
 	// The runtime moves a Backup to Deleting before it asks for cleanup.
-	finishedBackup := func(t *testing.T, c *controller.Context, name string, outcome batchv1.JobConditionType) *backupv1alpha1.Backup {
+	finishedBackup := func(t *testing.T, c *controller.Context, name string, outcome batchv1.JobConditionType) *backupv1.Backup {
 		t.Helper()
 		backup := newBackup(name, nil)
 		_, err := New().SyncBackup(c, backup)
 		require.NoError(t, err)
 		setJobCondition(t, c, getJob(t, c, name+"-mb"), outcome)
-		backup.Status.State = backupv1alpha1.BackupStateDeleting
+		backup.Status.State = backupv1.BackupStateDeleting
 		return backup
 	}
 
@@ -513,10 +520,10 @@ func TestCleanupBackup(t *testing.T) {
 	t.Run("keeps retained data and has nothing to delete for failed backups", func(t *testing.T) {
 		c := newBackupContext(t, backupFixtures("2.6.15")...)
 		retained := finishedBackup(t, c, "daily-1", batchv1.JobComplete)
-		retained.Spec.DeletionPolicy = backupv1alpha1.BackupDeletionPolicyRetain
+		retained.Spec.DeletionPolicy = backupv1.BackupDeletionPolicyRetain
 		failed := finishedBackup(t, c, "daily-2", batchv1.JobFailed)
 
-		for _, backup := range []*backupv1alpha1.Backup{retained, failed} {
+		for _, backup := range []*backupv1.Backup{retained, failed} {
 			done, err := New().CleanupBackup(c, backup)
 			require.NoError(t, err)
 			assert.True(t, done)
@@ -530,17 +537,17 @@ func TestCleanupBackup(t *testing.T) {
 func TestStatusReportsRestoring(t *testing.T) {
 	objs := backupFixtures("2.6.15")
 	restore := newRestore(nil)
-	restore.Status.State = backupv1alpha1.RestoreStateRunning
+	restore.Status.State = backupv1.RestoreStateRunning
 	c := newBackupContext(t, append(objs, restore)...)
 
 	status, err := New().Status(c)
 	require.NoError(t, err)
 	assert.False(t, status.Converged)
 	assert.Equal(t, []controller.Operation{{
-		Type: corev1alpha1.ConditionRestoring, Reason: reasonRestoringBackup, Message: "a restore is running",
+		Type: oecorev1.ConditionRestoring, Reason: reasonRestoringBackup, Message: "a restore is running",
 	}}, status.Operations)
 
-	restore.Status.State = backupv1alpha1.RestoreStateSucceeded
+	restore.Status.State = backupv1.RestoreStateSucceeded
 	require.NoError(t, c.Client().Update(context.Background(), restore))
 	status, err = New().Status(c)
 	require.NoError(t, err)

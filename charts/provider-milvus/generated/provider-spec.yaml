@@ -6557,6 +6557,7 @@ spec:
               type: object
           type: object
       type: milvus
+  defaultTopology: standalone
   defaultVersion: 2.6.27
   monitoring:
     componentTypes:
@@ -7827,7 +7828,7 @@ spec:
                     value: NodePort
                   - label: LoadBalancer
                     value: LoadBalancer
-              path: spec.components.proxy.service.serviceType
+              path: spec.components.proxy.service.type
               uiType: select
             replicas:
               fieldParams:
@@ -8227,7 +8228,7 @@ spec:
                     value: NodePort
                   - label: LoadBalancer
                     value: LoadBalancer
-              path: spec.components.standalone.service.serviceType
+              path: spec.components.standalone.service.type
               uiType: select
             memory:
               fieldParams:

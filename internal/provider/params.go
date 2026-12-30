@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 )
 
 // Field paths of the Instance that the rules report errors on.
@@ -22,7 +22,7 @@ var (
 
 // instanceTopology is the topology the instance runs: standalone unless it
 // asks for another.
-func instanceTopology(in *corev1alpha1.Instance) string {
+func instanceTopology(in *oecorev1.Instance) string {
 	if in.Spec.Topology == nil {
 		return "standalone"
 	}
@@ -40,7 +40,7 @@ func decodeRaw(raw *runtime.RawExtension, target any) error {
 
 // tryDecodeTopologyParameters decodes the instance's topology parameters,
 // reporting false when they are unset or malformed.
-func tryDecodeTopologyParameters(in *corev1alpha1.Instance, target any) bool {
+func tryDecodeTopologyParameters(in *oecorev1.Instance, target any) bool {
 	raw := in.GetTopologyParameters()
 	return raw != nil && raw.Raw != nil && json.Unmarshal(raw.Raw, target) == nil
 }

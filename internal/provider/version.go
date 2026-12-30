@@ -8,9 +8,9 @@ import (
 	"golang.org/x/mod/semver"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -28,7 +28,7 @@ func validateNoDowngrade(existing *milvusapi.Milvus, desired milvusapi.MilvusSpe
 
 // validateNoDowngradeTransition is validateNoDowngrade against the previous
 // Instance, for admission, both resolved through the Provider's catalog.
-func validateNoDowngradeTransition(in, old *corev1alpha1.Instance, providerSpec *corev1alpha1.ProviderSpec) field.ErrorList {
+func validateNoDowngradeTransition(in, old *oecorev1.Instance, providerSpec *oecorev1.ProviderSpec) field.ErrorList {
 	return downgrades(requestedVersions(old, providerSpec), requestedVersions(in, providerSpec))
 }
 
@@ -53,9 +53,9 @@ func downgrades(current, requested map[string]string) field.ErrorList {
 // the version the operator would run it at, as BuildMilvusSpec resolves it:
 // its own version, else its version in the instance's bundle, else the
 // bundle's name.
-func requestedVersions(in *corev1alpha1.Instance, providerSpec *corev1alpha1.ProviderSpec) map[string]string {
+func requestedVersions(in *oecorev1.Instance, providerSpec *oecorev1.ProviderSpec) map[string]string {
 	bundleName := controller.EffectiveVersionBundleName(providerSpec, in)
-	var bundle *corev1alpha1.VersionBundle
+	var bundle *oecorev1.VersionBundle
 	if bundleName != "" {
 		bundle, _ = controller.ResolveVersionBundle(providerSpec, bundleName)
 	}

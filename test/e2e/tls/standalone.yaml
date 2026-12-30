@@ -1,5 +1,5 @@
 # Standalone instance serving clients over TLS with a generated certificate.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: tls-standalone

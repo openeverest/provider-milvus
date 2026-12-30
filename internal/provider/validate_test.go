@@ -13,8 +13,8 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-milvus/definition/dependencies"
 	"github.com/openeverest/provider-milvus/definition/topologies/standalone"
@@ -53,22 +53,22 @@ func resources(t *testing.T, limits, requests map[corev1.ResourceName]string) *c
 	}
 }
 
-func storage(t *testing.T, size string) *corev1alpha1.Storage {
+func storage(t *testing.T, size string) *oecorev1.Storage {
 	t.Helper()
-	return &corev1alpha1.Storage{Size: resource.MustParse(size)}
+	return &oecorev1.Storage{Size: resource.MustParse(size)}
 }
 
 func TestValidateInstance(t *testing.T) {
 	tests := []struct {
 		name    string
-		spec    corev1alpha1.InstanceSpec
+		spec    oecorev1.InstanceSpec
 		wantErr string
 	}{
 		{
 			name: "valid standalone",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {
 						Replicas:  ptr.To(int32(1)),
 						Resources: resources(t, map[corev1.ResourceName]string{"cpu": "1", "memory": "2Gi"}, nil),
@@ -78,9 +78,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "component storage",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {Storage: storage(t, "20Gi")},
 				},
 			},
@@ -88,16 +88,16 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "unsupported topology",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "sharded"},
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "sharded"},
 			},
 			wantErr: "unsupported topology",
 		},
 		{
 			name: "component not valid for topology",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentProxy: {Replicas: ptr.To(int32(1))},
 				},
 			},
@@ -105,9 +105,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "replicas below one",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {Replicas: ptr.To(int32(0))},
 				},
 			},
@@ -115,9 +115,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "cpu below minimum",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {
 						Resources: resources(t, map[corev1.ResourceName]string{"cpu": "50m", "memory": "2Gi"}, nil),
 					},
@@ -127,9 +127,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "memory below minimum",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {
 						Resources: resources(t, map[corev1.ResourceName]string{"cpu": "1", "memory": "128Mi"}, nil),
 					},
@@ -139,9 +139,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "request exceeds limit",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {
 						Resources: resources(t,
 							map[corev1.ResourceName]string{"cpu": "1", "memory": "2Gi"},
@@ -153,9 +153,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "cluster coordinator replicas below one",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentMixCoord: {Replicas: ptr.To(int32(0))},
 				},
 			},
@@ -163,9 +163,9 @@ func TestValidateInstance(t *testing.T) {
 		},
 		{
 			name: "valid cluster",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentProxy:    {Replicas: ptr.To(int32(1))},
 					common.ComponentMixCoord: {Replicas: ptr.To(int32(1))},
 					common.ComponentDataNode: {Replicas: ptr.To(int32(2))},
@@ -189,17 +189,17 @@ func TestValidateInstance(t *testing.T) {
 }
 
 func TestValidateStorageNotDecreased(t *testing.T) {
-	newContextWithExistingStorage := func(t *testing.T, spec corev1alpha1.InstanceSpec, existingSize string) *controller.Context {
+	newContextWithExistingStorage := func(t *testing.T, spec oecorev1.InstanceSpec, existingSize string) *controller.Context {
 		t.Helper()
 		scheme := runtime.NewScheme()
-		require.NoError(t, corev1alpha1.AddToScheme(scheme))
+		require.NoError(t, oecorev1.AddToScheme(scheme))
 		require.NoError(t, milvusapi.AddToScheme(scheme))
 
-		instance := &corev1alpha1.Instance{
+		instance := &oecorev1.Instance{
 			ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 			Spec:       spec,
 		}
-		provider := &corev1alpha1.Provider{ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName}}
+		provider := &oecorev1.Provider{ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName}}
 		objects := []runtime.Object{instance, provider}
 		if existingSize != "" {
 			existing := &milvusapi.Milvus{
@@ -223,14 +223,14 @@ func TestValidateStorageNotDecreased(t *testing.T) {
 		return controller.NewContext(context.Background(), fakeClient, instance, common.ProviderName)
 	}
 
-	standaloneSpec := func(size string) corev1alpha1.InstanceSpec {
+	standaloneSpec := func(size string) oecorev1.InstanceSpec {
 		params := standalone.StandaloneTopologyParameters{
 			Dependencies: &standalone.StandaloneDependencies{
 				Storage: &dependencies.Storage{Persistence: &dependencies.Persistence{Size: size}},
 			},
 		}
-		return corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, params)},
+		return oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, params)},
 		}
 	}
 

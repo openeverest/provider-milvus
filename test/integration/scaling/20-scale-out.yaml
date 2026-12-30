@@ -1,5 +1,5 @@
 # Scale the stateless components out.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: scaling-cluster

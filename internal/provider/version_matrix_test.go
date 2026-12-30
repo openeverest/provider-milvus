@@ -12,9 +12,9 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-milvus/internal/common"
 	"github.com/openeverest/provider-milvus/internal/milvusapi"
@@ -25,32 +25,32 @@ const shippedProviderSpecPath = "../../charts/provider-milvus/generated/provider
 
 // shippedProviderSpec is the Provider spec the chart installs, so the matrix
 // covers exactly the versions users can pick.
-func shippedProviderSpec(t *testing.T) corev1alpha1.ProviderSpec {
+func shippedProviderSpec(t *testing.T) oecorev1.ProviderSpec {
 	t.Helper()
 	data, err := os.ReadFile(shippedProviderSpecPath)
 	require.NoError(t, err)
 	var doc struct {
-		Spec corev1alpha1.ProviderSpec `json:"spec"`
+		Spec oecorev1.ProviderSpec `json:"spec"`
 	}
 	require.NoError(t, yaml.Unmarshal(data, &doc))
 	require.NotEmpty(t, doc.Spec.Versions)
 	return doc.Spec
 }
 
-func instanceAtVersion(spec corev1alpha1.ProviderSpec, topology, version string) corev1alpha1.InstanceSpec {
-	components := map[string]corev1alpha1.ComponentSpec{}
+func instanceAtVersion(spec oecorev1.ProviderSpec, topology, version string) oecorev1.InstanceSpec {
+	components := map[string]oecorev1.ComponentSpec{}
 	for name := range spec.Topologies[topology].Components {
-		components[name] = corev1alpha1.ComponentSpec{Type: spec.Components[name].Type}
+		components[name] = oecorev1.ComponentSpec{Type: spec.Components[name].Type}
 	}
-	return corev1alpha1.InstanceSpec{
+	return oecorev1.InstanceSpec{
 		Version:    version,
-		Topology:   &corev1alpha1.TopologySpec{Type: topology},
+		Topology:   &oecorev1.TopologySpec{Type: topology},
 		Components: components,
 	}
 }
 
 // withProviderRef names this provider on spec, as every Instance does.
-func withProviderRef(spec corev1alpha1.InstanceSpec) corev1alpha1.InstanceSpec {
+func withProviderRef(spec oecorev1.InstanceSpec) oecorev1.InstanceSpec {
 	spec.ProviderRef.Name = common.ProviderName
 	return spec
 }
@@ -74,7 +74,7 @@ func TestShippedVersionsDeploy(t *testing.T) {
 		for topology := range spec.Topologies {
 			t.Run(bundle.Name+"/"+topology, func(t *testing.T) {
 				instance := instanceAtVersion(spec, topology, bundle.Name)
-				res := validationtest.New(t, New(), shippedProviderSpecPath).Run(&corev1alpha1.Instance{
+				res := validationtest.New(t, New(), shippedProviderSpecPath).Run(&oecorev1.Instance{
 					ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 					Spec:       withProviderRef(instance),
 				}, nil)
@@ -112,8 +112,8 @@ func TestShippedVersionUpgradePaths(t *testing.T) {
 
 				err = runningDowngrades(t, c)
 				transition := validateNoDowngradeTransition(
-					&corev1alpha1.Instance{Spec: instanceAtVersion(spec, "cluster", to.Name)},
-					&corev1alpha1.Instance{Spec: instanceAtVersion(spec, "cluster", from.Name)}, &spec).ToAggregate()
+					&oecorev1.Instance{Spec: instanceAtVersion(spec, "cluster", to.Name)},
+					&oecorev1.Instance{Spec: instanceAtVersion(spec, "cluster", from.Name)}, &spec).ToAggregate()
 				if semver.Compare("v"+operatorVersion(to.Name), "v"+operatorVersion(from.Name)) < 0 {
 					assert.ErrorContains(t, err, "cannot be downgraded")
 					assert.ErrorContains(t, transition, "cannot be downgraded")

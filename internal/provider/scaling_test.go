@@ -14,7 +14,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -36,9 +36,9 @@ func cpuLimit(t *testing.T) *corev1.ResourceRequirements {
 func TestBuildMilvusSpecAutoscaling(t *testing.T) {
 	cluster := func(t *testing.T, autoscaling components.Autoscaling) milvusapi.MilvusSpec {
 		t.Helper()
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				common.ComponentQueryNode: {
 					Replicas:   ptr.To(int32(2)),
 					Resources:  cpuLimit(t),
@@ -84,13 +84,13 @@ func TestValidateAutoscaling(t *testing.T) {
 	tests := []struct {
 		name      string
 		component string
-		spec      corev1alpha1.ComponentSpec
+		spec      oecorev1.ComponentSpec
 		wantErr   string
 	}{
 		{
 			name:      "valid",
 			component: common.ComponentProxy,
-			spec: corev1alpha1.ComponentSpec{
+			spec: oecorev1.ComponentSpec{
 				Replicas:   ptr.To(int32(2)),
 				Resources:  cpuLimit(t),
 				Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2, TargetMemoryUtilization: ptr.To(int32(75))}),
@@ -99,13 +99,13 @@ func TestValidateAutoscaling(t *testing.T) {
 		{
 			name:      "coordinator",
 			component: common.ComponentMixCoord,
-			spec:      corev1alpha1.ComponentSpec{Resources: cpuLimit(t), Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 3})},
+			spec:      oecorev1.ComponentSpec{Resources: cpuLimit(t), Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 3})},
 			wantErr:   `component "mixCoord" does not support autoscaling`,
 		},
 		{
 			name:      "with groups",
 			component: common.ComponentQueryNode,
-			spec: corev1alpha1.ComponentSpec{
+			spec: oecorev1.ComponentSpec{
 				Resources:  cpuLimit(t),
 				Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 3}, components.DeploymentGroup{Name: "a", Replicas: 1}),
 			},
@@ -114,7 +114,7 @@ func TestValidateAutoscaling(t *testing.T) {
 		{
 			name:      "maximum below replicas",
 			component: common.ComponentDataNode,
-			spec: corev1alpha1.ComponentSpec{
+			spec: oecorev1.ComponentSpec{
 				Replicas:   ptr.To(int32(3)),
 				Resources:  cpuLimit(t),
 				Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2}),
@@ -124,7 +124,7 @@ func TestValidateAutoscaling(t *testing.T) {
 		{
 			name:      "zero target",
 			component: common.ComponentDataNode,
-			spec: corev1alpha1.ComponentSpec{
+			spec: oecorev1.ComponentSpec{
 				Resources:  cpuLimit(t),
 				Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2, TargetCPUUtilization: ptr.To(int32(0))}),
 			},
@@ -133,7 +133,7 @@ func TestValidateAutoscaling(t *testing.T) {
 		{
 			name:      "memory target without memory resources",
 			component: common.ComponentDataNode,
-			spec: corev1alpha1.ComponentSpec{
+			spec: oecorev1.ComponentSpec{
 				Resources:  resources(t, map[corev1.ResourceName]string{"cpu": "1"}, nil),
 				Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2, TargetMemoryUtilization: ptr.To(int32(80))}),
 			},
@@ -142,15 +142,15 @@ func TestValidateAutoscaling(t *testing.T) {
 		{
 			name:      "default CPU target without resources",
 			component: common.ComponentProxy,
-			spec:      corev1alpha1.ComponentSpec{Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2})},
+			spec:      oecorev1.ComponentSpec{Parameters: autoscalingParams(t, components.Autoscaling{MaxReplicas: 2})},
 			wantErr:   "targets CPU by default and needs resources.requests.cpu or resources.limits.cpu",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{
-				Topology:   &corev1alpha1.TopologySpec{Type: "cluster"},
-				Components: map[string]corev1alpha1.ComponentSpec{tt.component: tt.spec},
+			c := newTestContext(t, oecorev1.InstanceSpec{
+				Topology:   &oecorev1.TopologySpec{Type: "cluster"},
+				Components: map[string]oecorev1.ComponentSpec{tt.component: tt.spec},
 			})
 			err := validateInstance(c)
 			if tt.wantErr == "" {
@@ -164,9 +164,9 @@ func TestValidateAutoscaling(t *testing.T) {
 }
 
 func TestValidateStandaloneSingleReplica(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "standalone"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentStandalone: {Replicas: ptr.To(int32(2))},
 		},
 	})
@@ -184,7 +184,7 @@ func TestClearDroppedAutoscaling(t *testing.T) {
 			QueryNode: &milvusapi.MilvusQueryNode{Component: milvusapi.Component{HPA: hpa}},
 		}},
 	}
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{Topology: &corev1alpha1.TopologySpec{Type: "cluster"}}, existing)
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{Topology: &oecorev1.TopologySpec{Type: "cluster"}}, existing)
 	desired := milvusapi.MilvusSpec{Com: milvusapi.MilvusComponents{
 		Proxy:     &milvusapi.MilvusProxy{ServiceComponent: milvusapi.ServiceComponent{Component: milvusapi.Component{HPA: hpa}}},
 		QueryNode: &milvusapi.MilvusQueryNode{},
@@ -224,10 +224,10 @@ func TestValidateReplicaHostsScaleIn(t *testing.T) {
 		ObjectMeta: metav1.ObjectMeta{Name: credentialsSecretName("test-milvus"), Namespace: "db"},
 		Data:       map[string][]byte{secretKeyAppliedPassword: []byte("pw")},
 	}
-	nodes := func(component string, replicas int32) corev1alpha1.InstanceSpec {
-		return corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-			Components: map[string]corev1alpha1.ComponentSpec{
+	nodes := func(component string, replicas int32) oecorev1.InstanceSpec {
+		return oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster"},
+			Components: map[string]oecorev1.ComponentSpec{
 				component: {Replicas: ptr.To(replicas)},
 			},
 		}
@@ -235,7 +235,7 @@ func TestValidateReplicaHostsScaleIn(t *testing.T) {
 
 	tests := []struct {
 		name      string
-		spec      corev1alpha1.InstanceSpec
+		spec      oecorev1.InstanceSpec
 		milvus    *milvusapi.Milvus
 		api       *fakeLoadedReplicas
 		wantCalls int

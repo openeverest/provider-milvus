@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/components"
 	"github.com/openeverest/provider-milvus/internal/common"
@@ -50,9 +50,9 @@ func TestBuildMilvusSpecPodCustomization(t *testing.T) {
 		SecurityContext: map[string]any{"capabilities": map[string]any{"add": []any{"IPC_LOCK"}}},
 		InitContainers:  freeForm([]map[string]any{{"name": "resolve-ip", "image": "busybox"}}),
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentQueryNode: {Parameters: podParams(t, sriov)},
 		},
 	})
@@ -137,9 +137,9 @@ func TestValidatePodCustomization(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			c := newTestContext(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-				Components: map[string]corev1alpha1.ComponentSpec{
+			c := newTestContext(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone"},
+				Components: map[string]oecorev1.ComponentSpec{
 					common.ComponentStandalone: {Parameters: podParams(t, tt.pod)},
 				},
 			})
@@ -155,9 +155,9 @@ func TestValidatePodCustomization(t *testing.T) {
 }
 
 func TestValidateRejectsMalformedComponentParameters(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "standalone"},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentStandalone: {Parameters: &runtime.RawExtension{Raw: []byte(`{"pod":{"env":"QUERYNODE_IP=1"}}`)}},
 		},
 	})

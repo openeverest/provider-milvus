@@ -95,7 +95,7 @@ spec:
             file: 13-short-dependency.yaml
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -134,7 +134,7 @@ spec:
               kubectl -n $NAMESPACE patch milvuses.milvus.io/test-instance \
                 -p '{"metadata":{"finalizers":null}}' --type merge || true
         - wait:
-            apiVersion: core.openeverest.io/v1alpha1
+            apiVersion: core.openeverest.io/v1
             kind: Instance
             name: test-instance
             for:

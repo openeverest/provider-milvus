@@ -35,7 +35,7 @@ upgrade_target() {
 create_instance() {
   local instance=$1 version=$2
   kubectl -n "$NAMESPACE" apply -f - <<EOF
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: ${instance}

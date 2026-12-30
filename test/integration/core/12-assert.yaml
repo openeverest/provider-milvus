@@ -1,7 +1,7 @@
 # Expected outcome of the dependency-not-ready step: the operator still reports
 # Milvus Healthy, but a failing object storage check takes the Instance out of
 # Ready, names the failure, and leaves availability unknown.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

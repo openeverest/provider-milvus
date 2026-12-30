@@ -2,7 +2,7 @@
 # Healthy, the Instance is Ready and Available, and the provider publishes
 # connection details (including the generated root credential and a
 # ready-to-use token) to the connection Secret.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

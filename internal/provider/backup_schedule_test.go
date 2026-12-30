@@ -15,25 +15,25 @@ import (
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	milvusbackup "github.com/openeverest/provider-milvus/definition/backupclasses/milvus-backup"
 	"github.com/openeverest/provider-milvus/internal/common"
 )
 
-func scheduledInstance(schedules ...corev1alpha1.InstanceBackupSchedule) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func scheduledInstance(schedules ...oecorev1.InstanceBackupSchedule) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db", UID: "milvus-uid"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Backup: &corev1alpha1.InstanceBackupSpec{
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Backup: &oecorev1.InstanceBackupSpec{
 				Enabled:  true,
-				ClassRef: commonv1alpha1.ObjectRef{Name: "milvus-backup"},
-				Storages: []corev1alpha1.InstanceBackupStorage{{
-					StorageRef: commonv1alpha1.ObjectRef{Name: "s3"},
+				ClassRef: commonv1.ObjectRef{Name: "milvus-backup"},
+				Storages: []oecorev1.InstanceBackupStorage{{
+					StorageRef: commonv1.ObjectRef{Name: "s3"},
 					Schedules:  schedules,
 				}},
 			},
@@ -41,14 +41,14 @@ func scheduledInstance(schedules ...corev1alpha1.InstanceBackupSchedule) *corev1
 	}
 }
 
-func newScheduleContext(t *testing.T, instance *corev1alpha1.Instance, objs ...client.Object) *controller.Context {
+func newScheduleContext(t *testing.T, instance *oecorev1.Instance, objs ...client.Object) *controller.Context {
 	t.Helper()
 	all := append([]client.Object{instance}, objs...)
 	return controller.NewContext(context.Background(), fakeClientBuilder(t).WithObjects(all...).Build(), instance, common.ProviderName)
 }
 
-func daily(params *milvusbackup.MilvusBackupParameters) corev1alpha1.InstanceBackupSchedule {
-	schedule := corev1alpha1.InstanceBackupSchedule{Name: "daily", Enabled: true, Cron: "0 3 * * *"}
+func daily(params *milvusbackup.MilvusBackupParameters) oecorev1.InstanceBackupSchedule {
+	schedule := oecorev1.InstanceBackupSchedule{Name: "daily", Enabled: true, Cron: "0 3 * * *"}
 	if params != nil {
 		raw, _ := json.Marshal(params)
 		schedule.Parameters = &runtime.RawExtension{Raw: raw}
@@ -109,7 +109,7 @@ func TestSyncBackupSchedules(t *testing.T) {
 		c := newScheduleContext(t, instance, backupFixtures("2.6.15")...)
 		require.NoError(t, syncBackupSchedules(c))
 
-		storage := &backupv1alpha1.BackupStorage{}
+		storage := &backupv1.BackupStorage{}
 		require.NoError(t, c.Get(storage, "s3"))
 		storage.Status.Conditions[0].Status = metav1.ConditionFalse
 		require.NoError(t, c.Client().Update(context.Background(), storage))
@@ -129,10 +129,10 @@ func TestSyncBackupSchedules(t *testing.T) {
 
 	t.Run("rejects a storage whose TLS settings milvus-backup cannot honour", func(t *testing.T) {
 		objs := backupFixtures("2.6.15")
-		storage, ok := objs[2].(*backupv1alpha1.BackupStorage)
+		storage, ok := objs[2].(*backupv1.BackupStorage)
 		require.True(t, ok)
 		storage.Spec.Parameters = &runtime.RawExtension{Raw: []byte(`{"region":"us-east-1","endpointURL":"https://minio.storage.svc"}`)}
-		storage.Spec.TLS = &commonv1alpha1.TLSConfig{InsecureSkipVerify: true}
+		storage.Spec.TLS = &commonv1.TLSConfig{InsecureSkipVerify: true}
 		c := newScheduleContext(t, scheduledInstance(daily(nil)), objs...)
 
 		require.NoError(t, syncBackupSchedules(c))
@@ -142,7 +142,7 @@ func TestSyncBackupSchedules(t *testing.T) {
 		assert.Empty(t, cronJobs.Items)
 		storages, err := c.BackupStorages()
 		require.NoError(t, err)
-		assert.Equal(t, corev1alpha1.ReasonTLSOptionUnsupported, storages[0].Reason)
+		assert.Equal(t, oecorev1.ReasonTLSOptionUnsupported, storages[0].Reason)
 	})
 
 	t.Run("removes the CronJob of a disabled schedule", func(t *testing.T) {
@@ -160,7 +160,7 @@ func TestSyncBackupSchedules(t *testing.T) {
 
 	t.Run("suspends schedules while a restore runs", func(t *testing.T) {
 		restore := newRestore(nil)
-		restore.Status.State = backupv1alpha1.RestoreStateRunning
+		restore.Status.State = backupv1.RestoreStateRunning
 		c := newScheduleContext(t, scheduledInstance(daily(nil)), append(backupFixtures("2.6.15"), restore)...)
 
 		require.NoError(t, syncBackupSchedules(c))
@@ -212,7 +212,7 @@ func TestMirror(t *testing.T) {
 }
 
 func TestSyncBackupScheduledRun(t *testing.T) {
-	scheduled := func() *backupv1alpha1.Backup {
+	scheduled := func() *backupv1.Backup {
 		backup := newBackup("test-milvus-daily-29123456", nil)
 		backup.Spec.ScheduleName = "daily"
 		return backup
@@ -225,7 +225,7 @@ func TestSyncBackupScheduledRun(t *testing.T) {
 
 		status, err := New().SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
+		assert.Equal(t, backupv1.BackupStateSucceeded, status.State)
 		assert.Equal(t, backup.Name, status.OperatorBackupRef.Name)
 
 		jobs := &batchv1.JobList{}
@@ -236,12 +236,12 @@ func TestSyncBackupScheduledRun(t *testing.T) {
 	t.Run("keeps the outcome after the CronJob prunes the Job", func(t *testing.T) {
 		c := newScheduleContext(t, scheduledInstance(daily(nil)))
 		backup := scheduled()
-		backup.Status.State = backupv1alpha1.BackupStateSucceeded
+		backup.Status.State = backupv1.BackupStateSucceeded
 		backup.Status.CompletedAt = &metav1.Time{Time: time.Now()}
 
 		status, err := New().SyncBackup(c, backup)
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateSucceeded, status.State)
+		assert.Equal(t, backupv1.BackupStateSucceeded, status.State)
 		assert.Equal(t, backup.Status.CompletedAt, status.CompletedAt)
 	})
 
@@ -250,13 +250,13 @@ func TestSyncBackupScheduledRun(t *testing.T) {
 
 		status, err := New().SyncBackup(c, scheduled())
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateFailed, status.State)
+		assert.Equal(t, backupv1.BackupStateFailed, status.State)
 	})
 }
 
 func TestEnforceRetention(t *testing.T) {
 	now := time.Date(2026, 10, 13, 12, 0, 0, 0, time.UTC)
-	run := func(name, schedule string, age time.Duration, state backupv1alpha1.BackupState) *backupv1alpha1.Backup {
+	run := func(name, schedule string, age time.Duration, state backupv1.BackupState) *backupv1.Backup {
 		backup := newBackup(name, nil)
 		backup.Spec.ScheduleName = schedule
 		backup.Status.State = state
@@ -265,7 +265,7 @@ func TestEnforceRetention(t *testing.T) {
 	}
 	remaining := func(t *testing.T, c *controller.Context) []string {
 		t.Helper()
-		backups := &backupv1alpha1.BackupList{}
+		backups := &backupv1.BackupList{}
 		require.NoError(t, c.List(backups))
 		names := []string{}
 		for _, b := range backups.Items {
@@ -277,13 +277,13 @@ func TestEnforceRetention(t *testing.T) {
 
 	t.Run("keeps the newest successful runs by count", func(t *testing.T) {
 		schedule := daily(nil)
-		schedule.Retention = &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: ptr.To(int32(2))}
+		schedule.Retention = &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: ptr.To(int32(2))}
 		c := newScheduleContext(t, scheduledInstance(schedule),
-			run("d1", "daily", 3*day, backupv1alpha1.BackupStateSucceeded),
-			run("d2", "daily", 2*day, backupv1alpha1.BackupStateSucceeded),
-			run("d3", "daily", 1*day, backupv1alpha1.BackupStateSucceeded),
-			run("d4", "daily", 0, backupv1alpha1.BackupStateFailed),
-			run("other", "weekly", 30*day, backupv1alpha1.BackupStateSucceeded),
+			run("d1", "daily", 3*day, backupv1.BackupStateSucceeded),
+			run("d2", "daily", 2*day, backupv1.BackupStateSucceeded),
+			run("d3", "daily", 1*day, backupv1.BackupStateSucceeded),
+			run("d4", "daily", 0, backupv1.BackupStateFailed),
+			run("other", "weekly", 30*day, backupv1.BackupStateSucceeded),
 			newBackup("manual", nil),
 		)
 
@@ -293,10 +293,10 @@ func TestEnforceRetention(t *testing.T) {
 
 	t.Run("keeps successful runs inside a time window", func(t *testing.T) {
 		schedule := daily(nil)
-		schedule.Retention = &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: "1w"}
+		schedule.Retention = &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: "1w"}
 		c := newScheduleContext(t, scheduledInstance(schedule),
-			run("old", "daily", 8*day, backupv1alpha1.BackupStateSucceeded),
-			run("recent", "daily", 6*day, backupv1alpha1.BackupStateSucceeded),
+			run("old", "daily", 8*day, backupv1.BackupStateSucceeded),
+			run("recent", "daily", 6*day, backupv1.BackupStateSucceeded),
 		)
 
 		require.NoError(t, enforceRetention(c, now))
@@ -304,8 +304,8 @@ func TestEnforceRetention(t *testing.T) {
 	})
 
 	t.Run("keeps only the newest failed runs", func(t *testing.T) {
-		failedRun := func(name string, age time.Duration) *backupv1alpha1.Backup {
-			backup := run(name, "daily", age, backupv1alpha1.BackupStateFailed)
+		failedRun := func(name string, age time.Duration) *backupv1.Backup {
+			backup := run(name, "daily", age, backupv1.BackupStateFailed)
 			backup.CreationTimestamp = metav1.NewTime(now.Add(-age))
 			backup.Status.CompletedAt = nil
 			return backup

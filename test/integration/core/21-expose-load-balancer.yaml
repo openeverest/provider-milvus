@@ -1,5 +1,5 @@
 # Switch the standalone instance to LoadBalancer exposure with annotations.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance
@@ -10,6 +10,6 @@ spec:
     standalone:
       type: milvus
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer
         annotations:
           test-annotation: "test-value"

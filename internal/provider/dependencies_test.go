@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/utils/ptr"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-milvus/definition/dependencies"
 	"github.com/openeverest/provider-milvus/definition/topologies/cluster"
@@ -31,8 +31,8 @@ var pulsarCluster = cluster.ClusterTopologyParameters{
 }
 
 func TestBuildDependenciesStandaloneDefaults(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "standalone"},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "standalone"},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -52,8 +52,8 @@ func TestBuildDependenciesStandaloneDefaults(t *testing.T) {
 }
 
 func TestBuildDependenciesClusterDefaults(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -74,8 +74,8 @@ func TestBuildDependenciesClusterPulsar(t *testing.T) {
 	params := cluster.ClusterTopologyParameters{
 		Dependencies: &cluster.ClusterDependencies{MessageStreamType: dependencies.MessageStreamPulsar},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -98,8 +98,8 @@ func TestBuildDependenciesWoodpeckerIgnoresPulsarParams(t *testing.T) {
 			Pulsar:            &dependencies.Pulsar{Broker: &dependencies.PulsarComponent{Replicas: ptr.To(int32(3))}},
 		},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -120,8 +120,8 @@ func TestBuildDependenciesExistingInstanceKeepsMessageStream(t *testing.T) {
 				ObjectMeta: metav1.ObjectMeta{Name: "test-milvus", Namespace: "db"},
 				Spec:       milvusapi.MilvusSpec{Mode: milvusapi.MilvusModeCluster, Dep: &existingDeps},
 			}
-			c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
+			c := newTestContextWithObjects(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster"},
 			}, existing)
 			spec, err := BuildMilvusSpec(c)
 			require.NoError(t, err)
@@ -142,8 +142,8 @@ func TestValidateMessageStreamUnchanged(t *testing.T) {
 	params := cluster.ClusterTopologyParameters{
 		Dependencies: &cluster.ClusterDependencies{MessageStreamType: dependencies.MessageStreamWoodpecker},
 	}
-	c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+	c := newTestContextWithObjects(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
 	}, existing)
 	err := validateInstance(c)
 	require.Error(t, err)
@@ -162,9 +162,9 @@ func TestBuildDependenciesExternal(t *testing.T) {
 			},
 		},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentDataNode: {Storage: storage(t, "50Gi")},
 		},
 	})
@@ -199,8 +199,8 @@ func TestBuildDependenciesExternalS3WithIAM(t *testing.T) {
 			},
 		},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
 	})
 	require.NoError(t, validateInstance(c))
 	spec, err := BuildMilvusSpec(c)
@@ -260,8 +260,8 @@ func TestValidateDataLocationUnchanged(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: tt.params},
+			c := newTestContextWithObjects(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: tt.params},
 			}, tt.existing.DeepCopyObject().(*milvusapi.Milvus))
 			err := validateInstance(c)
 			if tt.wantErr == "" {
@@ -280,16 +280,16 @@ func TestBuildDependenciesUserOverrides(t *testing.T) {
 				Replicas:  ptr.To(int32(5)),
 				Resources: &dependencies.Resources{Requests: &dependencies.ResourceList{CPU: "250m", Memory: "1Gi"}},
 			},
-			Storage: &dependencies.Storage{Replicas: ptr.To(int32(4))},
+			Storage:           &dependencies.Storage{Replicas: ptr.To(int32(4))},
 			MessageStreamType: dependencies.MessageStreamPulsar,
 			Pulsar: &dependencies.Pulsar{
 				Broker: &dependencies.PulsarComponent{Replicas: ptr.To(int32(3))},
 			},
 		},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentDataNode: {Storage: storage(t, "50Gi")},
 		},
 	})
@@ -313,8 +313,8 @@ func TestBuildDependenciesUserOverrides(t *testing.T) {
 }
 
 func TestBuildDependenciesPersistenceDefaults(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, pulsarCluster)},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, pulsarCluster)},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -338,8 +338,8 @@ func TestBuildDependenciesPersistenceDefaults(t *testing.T) {
 func TestBuildDependenciesPersistenceOverrides(t *testing.T) {
 	params := cluster.ClusterTopologyParameters{
 		Dependencies: &cluster.ClusterDependencies{
-			Etcd:    &dependencies.Etcd{Persistence: &dependencies.Persistence{Size: "20Gi"}},
-			Storage: &dependencies.Storage{Persistence: &dependencies.Persistence{Size: "100Gi"}},
+			Etcd:              &dependencies.Etcd{Persistence: &dependencies.Persistence{Size: "20Gi"}},
+			Storage:           &dependencies.Storage{Persistence: &dependencies.Persistence{Size: "100Gi"}},
 			MessageStreamType: dependencies.MessageStreamPulsar,
 			Pulsar: &dependencies.Pulsar{
 				BookKeeper: &dependencies.PulsarBookKeeper{
@@ -352,9 +352,9 @@ func TestBuildDependenciesPersistenceOverrides(t *testing.T) {
 			},
 		},
 	}
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentDataNode: {Storage: storage(t, "50Gi")},
 		},
 	})
@@ -380,8 +380,8 @@ func TestBuildDependenciesStorageClass(t *testing.T) {
 		params := standalone.StandaloneTopologyParameters{
 			Dependencies: &standalone.StandaloneDependencies{StorageClassName: "fast-delete"},
 		}
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, params)},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, params)},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -396,8 +396,8 @@ func TestBuildDependenciesStorageClass(t *testing.T) {
 				StorageClassName:  "fast-delete",
 			},
 		}
-		c := newTestContext(t, corev1alpha1.InstanceSpec{
-			Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
+		c := newTestContext(t, oecorev1.InstanceSpec{
+			Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, params)},
 		})
 		spec, err := BuildMilvusSpec(c)
 		require.NoError(t, err)
@@ -448,8 +448,8 @@ func TestValidateStorageClassUnchanged(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := newTestContextWithObjects(t, corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: requesting(tt.requested)},
+			c := newTestContextWithObjects(t, oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: requesting(tt.requested)},
 			}, existingWith(tt.existing))
 			err := validateInstance(c)
 			if tt.wantErr == "" {
@@ -464,8 +464,8 @@ func TestValidateStorageClassUnchanged(t *testing.T) {
 func TestBuildDependenciesStorageDefaultPersistence(t *testing.T) {
 	// Cluster with no data-bearing component storage falls back to the
 	// predictable MinIO default rather than the chart's oversized value.
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster"},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster"},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -477,9 +477,9 @@ func TestBuildDependenciesNumericResourceQuantities(t *testing.T) {
 	// The dependency block must still decode and win over defaults, instead of
 	// json.Unmarshal failing and the whole block silently reverting to defaults.
 	raw := []byte(`{"dependencies":{"etcd":{"replicas":1,"resources":{"requests":{"cpu":0.1,"memory":"256Mi"}}}}}`)
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: &runtime.RawExtension{Raw: raw}},
-		Components: map[string]corev1alpha1.ComponentSpec{
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: &runtime.RawExtension{Raw: raw}},
+		Components: map[string]oecorev1.ComponentSpec{
 			common.ComponentDataNode: {Storage: storage(t, "50Gi")},
 		},
 	})
@@ -494,8 +494,8 @@ func TestBuildDependenciesNumericResourceQuantities(t *testing.T) {
 }
 
 func TestBuildDependenciesDeletionPolicy(t *testing.T) {
-	c := newTestContext(t, corev1alpha1.InstanceSpec{
-		Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, pulsarCluster)},
+	c := newTestContext(t, oecorev1.InstanceSpec{
+		Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, pulsarCluster)},
 	})
 	spec, err := BuildMilvusSpec(c)
 	require.NoError(t, err)
@@ -516,13 +516,13 @@ func TestBuildDependenciesDeletionPolicy(t *testing.T) {
 func TestValidateDependencies(t *testing.T) {
 	tests := []struct {
 		name    string
-		spec    corev1alpha1.InstanceSpec
+		spec    oecorev1.InstanceSpec
 		wantErr string
 	}{
 		{
 			name: "external etcd without endpoints",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{Etcd: &dependencies.Etcd{External: true}},
 				})},
 			},
@@ -530,8 +530,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "external pulsar without endpoint",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{
 						MessageStreamType: dependencies.MessageStreamPulsar,
 						Pulsar:            &dependencies.Pulsar{External: true},
@@ -542,8 +542,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "unknown message stream",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{MessageStreamType: "kafka"},
 				})},
 			},
@@ -551,16 +551,16 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "pulsar settings are not validated for woodpecker",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{Pulsar: &dependencies.Pulsar{External: true}},
 				})},
 			},
 		},
 		{
 			name: "external storage without endpoint",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
 					Dependencies: &standalone.StandaloneDependencies{Storage: &dependencies.Storage{External: true}},
 				})},
 			},
@@ -568,8 +568,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "external storage without credentials",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
 					Dependencies: &standalone.StandaloneDependencies{Storage: &dependencies.Storage{External: true, Endpoint: "minio:9000"}},
 				})},
 			},
@@ -577,16 +577,16 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "external storage with IAM needs no credentials",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
 					Dependencies: &standalone.StandaloneDependencies{Storage: &dependencies.Storage{External: true, Endpoint: "s3:443", UseIAM: true}},
 				})},
 			},
 		},
 		{
 			name: "external storage with unknown type",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
 					Dependencies: &standalone.StandaloneDependencies{Storage: &dependencies.Storage{
 						External: true, Endpoint: "minio:9000", CredentialsSecret: "creds", Type: "GCS",
 					}},
@@ -596,8 +596,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "etcd replicas below one",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{Etcd: &dependencies.Etcd{Replicas: ptr.To(int32(0))}},
 				})},
 			},
@@ -605,8 +605,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "pulsar broker request exceeds limit",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{MessageStreamType: dependencies.MessageStreamPulsar, Pulsar: &dependencies.Pulsar{
 						Broker: &dependencies.PulsarComponent{Resources: &dependencies.Resources{
 							Requests: &dependencies.ResourceList{CPU: "2"},
@@ -619,8 +619,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "invalid resource quantity",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "standalone", Parameters: topologyParams(t, standalone.StandaloneTopologyParameters{
 					Dependencies: &standalone.StandaloneDependencies{Etcd: &dependencies.Etcd{
 						Resources: &dependencies.Resources{Requests: &dependencies.ResourceList{CPU: "abc"}},
 					}},
@@ -630,8 +630,8 @@ func TestValidateDependencies(t *testing.T) {
 		},
 		{
 			name: "valid external etcd",
-			spec: corev1alpha1.InstanceSpec{
-				Topology: &corev1alpha1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
+			spec: oecorev1.InstanceSpec{
+				Topology: &oecorev1.TopologySpec{Type: "cluster", Parameters: topologyParams(t, cluster.ClusterTopologyParameters{
 					Dependencies: &cluster.ClusterDependencies{Etcd: &dependencies.Etcd{External: true, Endpoints: []string{"etcd:2379"}}},
 				})},
 			},
